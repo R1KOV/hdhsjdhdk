@@ -17,7 +17,6 @@ jobs:
           static void (*kxMouse)(int, int, int, int);
           static void (*kxCbuf)(int, const char *);
           static int (*kxCatcher)(int, int);
-          static int (*kxInGame)(int);
 
           static void *KXSym(const char *n) {
               void *p = dlsym(RTLD_DEFAULT, n);
@@ -120,7 +119,6 @@ jobs:
           @implementation KXOverlay {
               KXBtn *_b[N], *_knob, *_gear;
               UIView *_panel, *_head;
-              UILabel *_tag;
               NSMutableDictionary<NSNumber *, KXFake *> *_fakes;
               NSMutableDictionary<NSNumber *, NSNumber *> *_counts;
               NSMapTable<UITouch *, NSNumber *> *_owner; // -1 = camera only
@@ -656,7 +654,6 @@ jobs:
                       [self choice:@"Цвет" key:@"color" items:@[@"⚪️", @"🔵", @"🟢", @"🟠", @"🔴", @"🟣"]],
                       [self toggle:@"Значки вместо слов" key:@"icons"],
                       [self toggle:@"Вибрация" key:@"haptic"],
-                      [self toggle:@"Прятать в загрузках" key:@"hideload"],
                       [self button:@"Сбросить эту раскладку" action:@selector(resetProfile)],
                       [self button:@"Выключить твик до перезапуска" action:@selector(disableTweak)]];
               }
@@ -723,17 +720,14 @@ jobs:
               if (!kxMouse) kxMouse = KXSym("_Z13CL_MouseEventiiii");
               if (!kxCbuf) kxCbuf = KXSym("_Z12Cbuf_AddTextiPKc");
               if (!kxCatcher) kxCatcher = KXSym("_Z19Key_IsCatcherActiveii");
-              if (!kxInGame) kxInGame = KXSym("_Z21CL_IsCgameInitializedi");
-              // unknown game layout: stay out of the way and keep the original controls
-              BOOL ready = !self.disabled && kxMouse && [self shells];
+              // same checks as the first build: ask the engine only while the game shows its own controls
+              BOOL ready = !self.disabled && !g.hidden && kxMouse && [self shells];
               BOOL menu = ready && kxCatcher && (kxCatcher(0, 0x31) & 0xff);
-              BOOL loading = ready && !menu && kxInGame && !(kxInGame(0) & 0xff);
-              BOOL active = ready && !menu && !loading && !g.hidden;
+              BOOL active = ready && !menu;
               if (!active && !self.hidden) { [self releaseAll]; [self closePanel]; }
               self.hidden = !active;
-              BOOL blank = active || (loading && [self on:@"hideload"]);
-              g.alpha = blank ? 0 : 1;
-              g.userInteractionEnabled = !blank;
+              g.alpha = active ? 0 : 1;
+              g.userInteractionEnabled = !active;
               for (UIGestureRecognizer *r in self.superview.gestureRecognizers) {
                   NSNumber *was = [_gestures objectForKey:r];
                   if (active) {
@@ -745,16 +739,7 @@ jobs:
                   }
               }
               if (active && !CGRectEqualToRect(self.frame, g.frame)) self.frame = g.frame;
-              if (!_tag && self.superview) {
-                  _tag = [self text:@"KXControls 1.0 · rvkqq" size:11];
-                  _tag.alpha = .55; _tag.textAlignment = NSTextAlignmentCenter;
-                  [self.superview addSubview:_tag];
-              }
-              CGRect b = g.frame;
-              _tag.frame = CGRectMake(CGRectGetMidX(b) - 100, b.origin.y + 6, 200, 16);
-              _tag.hidden = !menu;
           }
-          - (void)removeFromSuperview { [_tag removeFromSuperview]; _tag = nil; [super removeFromSuperview]; }
           @end
 
           static UIView *KXFind(UIView *v, Class c) {
@@ -766,7 +751,9 @@ jobs:
           __attribute__((constructor)) static void KXInit(void) {
               dispatch_async(dispatch_get_main_queue(), ^{
                   static KXOverlay *o;
+                  static int wait = 50; // 5 s: let the game start first
                   NSTimer *t = [NSTimer timerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *timer) {
+                      if (wait > 0) { wait--; return; }
                       Class c = NSClassFromString(@"KISTouchControls");
                       if (!c) return;
                       if (!o.game.window) {
@@ -774,7 +761,7 @@ jobs:
                               if (![s isKindOfClass:UIWindowScene.class]) continue;
                               for (UIWindow *w in ((UIWindowScene *)s).windows) {
                                   UIView *g = KXFind(w, c);
-                                  if (!g || !g.superview) continue;
+                                  if (!g || !g.superview || g.hidden) continue;
                                   [o releaseAll];
                                   [o removeFromSuperview];
                                   o = [[KXOverlay alloc] initWithFrame:g.frame];
