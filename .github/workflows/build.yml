@@ -62,6 +62,12 @@ jobs:
               "smoke.fill", "pause.fill", "list.bullet", "figure.run", "hand.point.up.fill", "viewfinder",
               "eye.fill", "2.circle", "3.circle", "4.circle", "repeat"};
 
+          static UIFont *KXFont(CGFloat s) { // thin rounded
+              UIFont *f = [UIFont systemFontOfSize:s weight:UIFontWeightLight];
+              UIFontDescriptor *d = [f.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
+              return d ? [UIFont fontWithDescriptor:d size:s] : f;
+          }
+
           @interface KXOverlay : UIView
           @property (weak) UIView *game;
           - (void)tick;
@@ -83,6 +89,9 @@ jobs:
               CAGradientLayer *_gl[N];
               UIImpactFeedbackGenerator *_haptic;
               CFTimeInterval _adsTime;
+              BOOL _off;
+              UIButton *_eye;
+              CGPoint _shift;
           }
 
           - (instancetype)initWithFrame:(CGRect)f {
@@ -97,7 +106,7 @@ jobs:
                   UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
                   b.userInteractionEnabled = NO;
                   b.layer.borderWidth = 1.5;
-                  b.titleLabel.font = [UIFont boldSystemFontOfSize:11];
+                  b.titleLabel.font = KXFont(12.5);
                   b.titleLabel.adjustsFontSizeToFitWidth = YES;
                   if (i) [b setTitle:@(D[i].name) forState:UIControlStateNormal];
                   _gl[i] = [CAGradientLayer layer];
@@ -127,7 +136,7 @@ jobs:
           - (void)load {
               _cfg = [@{@"sens":@1.5, @"ads":@0.6, @"gyro":@NO, @"gsens":@1.0, @"float":@YES,
                         @"run":@YES, @"toggle":@YES, @"alpha":@0.6,
-                        @"haptic":@YES, @"adsMode":@0, @"accel":@0.4, @"sensy":@1.0, @"snipe":@0.35, @"style":@0, @"stick":@0, @"color":@0, @"icons":@YES, @"auto":@NO, @"rate":@9} mutableCopy];
+                        @"haptic":@YES, @"shape":@0, @"runDist":@90, @"runAngle":@40, @"runLock":@NO, @"look1":@NO, @"look2":@NO, @"adsMode":@0, @"accel":@0.4, @"sensy":@1.0, @"snipe":@0.35, @"style":@0, @"stick":@0, @"color":@0, @"icons":@YES, @"auto":@NO, @"rate":@9} mutableCopy];
               [_cfg addEntriesFromDictionary:[NSUserDefaults.standardUserDefaults dictionaryForKey:[self key]] ?: @{}];
           }
           - (void)save { [NSUserDefaults.standardUserDefaults setObject:_cfg forKey:[self key]]; }
@@ -171,14 +180,15 @@ jobs:
               for (int i = 0; i < N; i++) {
                   NSArray *a = [self item:i];
                   CGFloat size = [a[2] doubleValue] * u, al = [self val:@"alpha"] * [a[3] doubleValue];
-                  BOOL off = [a[4] boolValue], square = a.count > 5 && [a[5] boolValue];
+                  BOOL off = [a[4] boolValue], square = (a.count > 5 && [a[5] boolValue]) != ([_cfg[@"shape"] intValue] == 1);
                   int own = [self prop:i at:6];
                   UIColor *tint = colors[(own ? own - 1 : (int)[self val:@"color"]) % 6];
                   BOOL held = [_owner.objectEnumerator.allObjects containsObject:@(i)];
                   UIButton *b = _views[i];
                   b.bounds = CGRectMake(0, 0, size, size);
                   b.center = (i == 0 && !_editing && held) ? _origin : [self center:i];
-                  b.layer.cornerRadius = square ? size * .24 : size / 2;
+                  b.layer.cornerRadius = square ? size * .22 : size / 2;
+                  b.layer.cornerCurve = kCACornerCurveContinuous;
                   int mode = [_cfg[@"stick"] intValue];
                   if (i == 0 && (mode == 2 || (mode == 1 && !held))) off = YES;
                   b.hidden = off && !_editing;
@@ -186,7 +196,9 @@ jobs:
                   BOOL on = (_editing && _sel == i) || (D[i].shell == 5 && _ads) || (D[i].shell == 11 && _run)
                       || (D[i].shell == -3 && [_cfg[@"auto"] boolValue]);
                   b.layer.borderColor = (on ? UIColor.systemYellowColor : tint).CGColor;
-                  b.backgroundColor = [tint colorWithAlphaComponent:(held && i) ? .5 : style == 0 ? .14 : style == 1 ? 0 : .4];
+                  b.layer.borderWidth = style == 3 ? (on ? 1 : 0) : 1;
+                  b.backgroundColor = style == 3 && !(held && i) ? [UIColor colorWithWhite:0 alpha:.28]
+                      : [tint colorWithAlphaComponent:(held && i) ? .45 : style == 0 ? .12 : style == 1 ? 0 : .38];
                   [CATransaction begin]; [CATransaction setDisableActions:YES];
                   _gl[i].frame = b.bounds; _gl[i].cornerRadius = b.layer.cornerRadius; _gl[i].hidden = style != 0;
                   [CATransaction commit];
@@ -194,14 +206,16 @@ jobs:
                   UIImage *img = nil;
                   if ([_cfg[@"icons"] boolValue] != ([self prop:i at:7] != 0))
                       img = [UIImage systemImageNamed:@(ICON[i]) withConfiguration:
-                          [UIImageSymbolConfiguration configurationWithPointSize:size * .36 weight:UIImageSymbolWeightSemibold]];
-                  b.tintColor = UIColor.whiteColor;
+                          [UIImageSymbolConfiguration configurationWithPointSize:size * .36 weight:UIImageSymbolWeightLight]];
+                  b.tintColor = style == 3 ? tint : UIColor.whiteColor;
+                  [b setTitleColor:b.tintColor forState:UIControlStateNormal];
                   [b setImage:img forState:UIControlStateNormal];
                   [b setTitle:(img ? nil : @(D[i].name)) forState:UIControlStateNormal];
               }
               _knob.hidden = _views[0].hidden;
               _knob.backgroundColor = [UIColor colorWithWhite:1 alpha:0.5];
-              _knob.alpha = [self val:@"alpha"];
+              _knob.alpha = _views[0].alpha;
+              _gear.alpha = MAX(.35, [self val:@"alpha"]);
               _knob.center = CGPointMake(_views[0].center.x + _ax * _views[0].bounds.size.width / 2,
                                          _views[0].center.y + _ay * _views[0].bounds.size.width / 2);
               CGRect r = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets);
@@ -243,8 +257,12 @@ jobs:
               }
               [self setNeedsLayout];
           }
-          - (void)stopRun {
-              if (!_run) return;
+          - (void)tapSprint {
+              [self press:11];
+              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 8), dispatch_get_main_queue(), ^{ [self lift:11]; });
+          }
+          - (void)stopRun { // only drops a locked run, never a stick under the finger
+              if (!_run || [_owner.objectEnumerator.allObjects containsObject:@0]) return;
               _run = NO;
               [self stickX:0 y:0]; [self lift:0]; [self setNeedsLayout];
           }
@@ -355,12 +373,18 @@ jobs:
                       [self set:o.intValue index:0 value:(p.x - r.origin.x) / r.size.width];
                       [self set:o.intValue index:1 value:(p.y - r.origin.y) / r.size.height];
                   } else if (o.intValue == 0) {
-                      CGFloat r = _views[0].bounds.size.width / 2;
-                      CGFloat x = (p.x - _origin.x) / r, y = (p.y - _origin.y) / r;
-                      _run = [_cfg[@"run"] boolValue] && y < -1.7 && fabs(x) < 1;
-                      CGFloat len = MAX(1, hypot(x, y));
-                      [self stickX:_run ? 0 : x / len y:_run ? -1 : y / len];
+                      CGFloat r = MAX(45, _views[0].bounds.size.width / 2);
+                      CGFloat dx = p.x - _origin.x, dy = p.y - _origin.y, far = hypot(dx, dy);
+                      // running is set in points and an angle, so stick size does not change it
+                      BOOL run = [_cfg[@"run"] boolValue] && dy < 0 && far >= [self val:@"runDist"]
+                          && atan2(fabs(dx), -dy) <= [self val:@"runAngle"] * M_PI / 180;
+                      if (run && !_run) [self tapSprint];
+                      _run = run;
+                      CGFloat len = run ? far : MAX(r, far);
+                      [self stickX:dx / len y:dy / len];
                   } else {
+                      if ((o.intValue == 1 && ![_cfg[@"look1"] boolValue]) ||
+                          (o.intValue == 2 && ![_cfg[@"look2"] boolValue])) continue; // fire button does not turn the camera
                       BOOL sniper = o.intValue > 0 && D[o.intValue].shell == -2;
                       double k = [self val:@"sens"] * (sniper ? [self val:@"snipe"] : _ads ? [self val:@"ads"] : 1);
                       k *= 1 + [self val:@"accel"] * MIN(1.5, hypot(p.x - q.x, p.y - q.y) / 10); // faster swipe, faster turn
@@ -376,11 +400,9 @@ jobs:
                   int i = o.intValue;
                   if (_editing) { [self save]; continue; }
                   if (i == 0) {
-                      if (_run) { // keep running, tap sprint
-                          [self press:11];
-                          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 8),
-                              dispatch_get_main_queue(), ^{ [self lift:11]; });
-                      } else { [self stickX:0 y:0]; [self lift:0]; }
+                      if (!(_run && [_cfg[@"runLock"] boolValue])) {
+                          _run = NO; [self stickX:0 y:0]; [self lift:0];
+                      }
                   } else if (i > 0) {
                       int s = D[i].shell;
                       if (s == -2) {
@@ -413,17 +435,26 @@ jobs:
               [b setTitle:t forState:UIControlStateNormal];
               b.tintColor = UIColor.whiteColor;
               b.backgroundColor = [UIColor colorWithWhite:.15 alpha:.8];
-              b.layer.cornerRadius = 8;
+              b.layer.cornerRadius = 10;
+              b.titleLabel.font = KXFont(15);
               [b addTarget:self action:a forControlEvents:UIControlEventTouchUpInside];
               return b;
           }
           - (UIStackView *)panel:(NSArray *)rows width:(CGFloat)w height:(CGFloat)h {
               [_panel removeFromSuperview];
               CGRect r = self.bounds;
-              UIScrollView *s = [[UIScrollView alloc] initWithFrame:CGRectMake((r.size.width - w) / 2,
-                  _editing ? r.size.height * (_views[_sel].center.y < r.size.height / 2 ? .5 : .06) : (r.size.height - h) / 2, w, h)];
-              s.backgroundColor = [UIColor colorWithWhite:0 alpha:.88];
-              s.layer.cornerRadius = 14;
+              CGFloat top = _editing ? r.size.height * (_views[_sel].center.y < r.size.height / 2 ? .45 : .04)
+                  : MAX(4, (r.size.height - h - 30) / 2);
+              UIView *box = [[UIView alloc] initWithFrame:CGRectMake((r.size.width - w) / 2 + _shift.x, top + _shift.y, w, h + 30)];
+              box.backgroundColor = [UIColor colorWithWhite:.04 alpha:.9];
+              box.layer.cornerRadius = 18; box.clipsToBounds = YES;
+              UILabel *grip = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, w, 30)];
+              grip.text = @"━━  потяни, чтобы подвинуть  ━━"; grip.textAlignment = NSTextAlignmentCenter;
+              grip.textColor = UIColor.grayColor; grip.font = KXFont(12); grip.userInteractionEnabled = YES;
+              [grip addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragPanel:)]];
+              [box addSubview:grip];
+              UIScrollView *s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 30, w, h)];
+              [box addSubview:s];
               UIStackView *st = [[UIStackView alloc] initWithArrangedSubviews:rows];
               st.axis = UILayoutConstraintAxisVertical; st.spacing = 8;
               st.translatesAutoresizingMaskIntoConstraints = NO;
@@ -434,16 +465,64 @@ jobs:
                   [st.leadingAnchor constraintEqualToAnchor:s.contentLayoutGuide.leadingAnchor constant:14],
                   [st.trailingAnchor constraintEqualToAnchor:s.contentLayoutGuide.trailingAnchor constant:-14],
                   [st.widthAnchor constraintEqualToConstant:w - 28]]];
-              _panel = s; [self addSubview:s];
+              _panel = box; [self addSubview:box];
               return st;
           }
-          - (UIStackView *)row:(NSString *)t control:(UIView *)c {
+          - (void)dragPanel:(UIPanGestureRecognizer *)g {
+              CGPoint d = [g translationInView:self], c = _panel.center;
+              CGPoint n = CGPointMake(MIN(MAX(c.x + d.x, 60), self.bounds.size.width - 60),
+                  MIN(MAX(c.y + d.y, _panel.bounds.size.height / 2), self.bounds.size.height + _panel.bounds.size.height / 2 - 40));
+              _shift.x += n.x - c.x; _shift.y += n.y - c.y; _panel.center = n;
+              [g setTranslation:CGPointZero inView:self];
+          }
+          - (UIView *)row:(NSString *)t control:(UIView *)c {
+              NSDictionary *help = @{
+                  @"Чувствительность": @"Как быстро крутится камера от свайпа. Больше = быстрее.",
+                  @"По вертикали (x)": @"Множитель только для взгляда вверх-вниз. Меньше 1 = по вертикали медленнее.",
+                  @"Ускорение камеры": @"Резкий свайп крутит сильнее, медленный остаётся точным. 0 = выключено.",
+                  @"В прицеле (x)": @"Множитель чувствительности, пока ты целишься.",
+                  @"Снайпер (x)": @"Чувствительность, пока держишь кнопку «Снайпер».",
+                  @"Гироскоп (сила)": @"Насколько сильно наклон телефона двигает прицел.",
+                  @"Прозрачность": @"Общая прозрачность кнопок. У каждой кнопки есть своя в редакторе.",
+                  @"Скорость автоогня": @"Сколько выстрелов в секунду при включённом автоогне.",
+                  @"Дистанция бега": @"Как далеко надо увести палец вверх, чтобы побежать. Не зависит от размера стика.",
+                  @"Угол бега (°)": @"Насколько можно отклониться влево или вправо и всё ещё бежать.",
+                  @"Гироскоп": @"Прицеливание наклоном телефона.",
+                  @"Плавающий стик": @"Стик появляется там, где коснулся в левой нижней части экрана.",
+                  @"Автобег (вверх)": @"Увёл палец вверх дальше «дистанции бега» = побежал.",
+                  @"Фиксировать бег": @"Выкл: отпустил палец и остановился. Вкл: бег держится, пока снова не тронешь стик.",
+                  @"Вибрация": @"Лёгкий отклик при нажатии кнопки.",
+                  @"Автоогонь (пистолеты)": @"Зажатый огонь стреляет очередями. Для автоматов выключай.",
+                  @"Значки вместо слов": @"Картинки или подписи на кнопках.",
+                  @"Обзор с левого огня": @"Если вкл, движение пальца на левой кнопке огня крутит камеру.",
+                  @"Обзор с правого огня": @"Если вкл, движение пальца на правой кнопке огня крутит камеру.",
+                  @"Джойстик": @"Виден всегда, только при касании или скрыт (но работает).",
+                  @"Цвет": @"Общий цвет кнопок.",
+                  @"Стиль": @"Стекло, контур, заливка или минимализм без рамок.",
+                  @"Форма": @"Все кнопки круглые или квадратные. Отдельную кнопку меняй в редакторе.",
+                  @"Прицел": @"Тап: нажал включил, нажал выключил. Зажим: пока держишь. Умный: и то и другое.",
+                  @"Размер джойстика": @"Только размер кружка. На бег не влияет.",
+                  @"Профиль": @"Три отдельных набора настроек и раскладок."};
               UILabel *l = [UILabel new];
-              l.text = t; l.textColor = UIColor.whiteColor; l.font = [UIFont systemFontOfSize:14];
+              l.text = t; l.textColor = UIColor.whiteColor; l.font = KXFont(15);
+              l.adjustsFontSizeToFitWidth = YES;
               [l.widthAnchor constraintEqualToConstant:150].active = YES;
-              UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:@[l, c]];
-              s.spacing = 8; s.alignment = UIStackViewAlignmentCenter;
-              return s;
+              UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[l, c]];
+              line.spacing = 8; line.alignment = UIStackViewAlignmentCenter;
+              if (!help[t]) return line;
+              UILabel *info = [UILabel new];
+              info.text = help[t]; info.numberOfLines = 0; info.hidden = YES;
+              info.textColor = [UIColor colorWithWhite:.75 alpha:1]; info.font = KXFont(12.5);
+              UIButton *q = [UIButton buttonWithType:UIButtonTypeSystem];
+              [q setImage:[UIImage systemImageNamed:@"questionmark.circle"] forState:UIControlStateNormal];
+              q.tintColor = UIColor.lightGrayColor;
+              [q.widthAnchor constraintEqualToConstant:30].active = YES;
+              [q addAction:[UIAction actionWithHandler:^(UIAction *a) { info.hidden = !info.hidden; }]
+                  forControlEvents:UIControlEventTouchUpInside];
+              [line insertArrangedSubview:q atIndex:1];
+              UIStackView *box = [[UIStackView alloc] initWithArrangedSubviews:@[line, info]];
+              box.axis = UILayoutConstraintAxisVertical; box.spacing = 4;
+              return box;
           }
           - (UISlider *)slider:(float)a to:(float)b value:(float)v action:(SEL)sel {
               UISlider *s = [UISlider new];
@@ -455,18 +534,19 @@ jobs:
               [self releaseAll];
               NSMutableArray *rows = [NSMutableArray new];
               [rows addObject:[self button:@"✕ Закрыть" action:@selector(closePanel)]];
-              NSArray *keys = @[@"sens", @"sensy", @"accel", @"ads", @"snipe", @"gsens", @"alpha", @"rate"];
-              NSArray *names = @[@"Чувствительность", @"По вертикали (x)", @"Ускорение камеры", @"В прицеле (x)", @"Снайпер (x)", @"Гироскоп (сила)", @"Прозрачность", @"Скорость автоогня"];
-              float lo[] = {.2, .4, 0, .2, .1, .2, .1, 4}, hi[] = {6, 1.8, 2, 1.5, 1, 4, 1, 14};
-              for (int i = 0; i < 8; i++) {
+              NSArray *keys = @[@"sens", @"sensy", @"accel", @"ads", @"snipe", @"gsens", @"alpha", @"rate", @"runDist", @"runAngle"];
+              NSArray *names = @[@"Чувствительность", @"По вертикали (x)", @"Ускорение камеры", @"В прицеле (x)", @"Снайпер (x)", @"Гироскоп (сила)", @"Прозрачность", @"Скорость автоогня", @"Дистанция бега", @"Угол бега (°)"];
+              float lo[] = {.2, .4, 0, .2, .1, .2, .1, 4, 45, 15}, hi[] = {6, 1.8, 2, 1.5, 1, 4, 1, 14, 200, 70};
+              for (int i = 0; i < 10; i++) {
                   UISlider *s = [self slider:lo[i] to:hi[i] value:[self val:keys[i]] action:@selector(cfgSlider:)];
                   s.accessibilityIdentifier = keys[i];
                   [rows addObject:[self row:names[i] control:s]];
               }
-              keys = @[@"gyro", @"float", @"run", @"haptic", @"auto", @"icons"];
+              keys = @[@"gyro", @"float", @"run", @"haptic", @"auto", @"icons", @"runLock", @"look1", @"look2"];
               names = @[@"Гироскоп", @"Плавающий стик", @"Автобег (вверх)", @"Вибрация",
-                        @"Автоогонь (пистолеты)", @"Значки вместо слов"];
-              for (int i = 0; i < 6; i++) {
+                        @"Автоогонь (пистолеты)", @"Значки вместо слов",
+                        @"Фиксировать бег", @"Обзор с левого огня", @"Обзор с правого огня"];
+              for (int i = 0; i < 9; i++) {
                   UISwitch *s = [UISwitch new];
                   s.on = [_cfg[keys[i]] boolValue];
                   s.accessibilityIdentifier = keys[i];
@@ -477,11 +557,13 @@ jobs:
               stick.accessibilityIdentifier = @"stick";
               UISegmentedControl *color = [[UISegmentedControl alloc] initWithItems:@[@"⚪️", @"🔵", @"🟢", @"🟠", @"🔴", @"🟣"]];
               color.accessibilityIdentifier = @"color";
-              UISegmentedControl *style = [[UISegmentedControl alloc] initWithItems:@[@"Стекло", @"Контур", @"Заливка"]];
+              UISegmentedControl *style = [[UISegmentedControl alloc] initWithItems:@[@"Стекло", @"Контур", @"Заливка", @"Минимал"]];
               style.accessibilityIdentifier = @"style";
               UISegmentedControl *ads = [[UISegmentedControl alloc] initWithItems:@[@"Тап", @"Зажим", @"Умный"]];
               ads.accessibilityIdentifier = @"adsMode";
-              for (UISegmentedControl *s in @[stick, color, style, ads]) {
+              UISegmentedControl *shape = [[UISegmentedControl alloc] initWithItems:@[@"Круглые", @"Квадратные"]];
+              shape.accessibilityIdentifier = @"shape";
+              for (UISegmentedControl *s in @[stick, color, style, ads, shape]) {
                   s.selectedSegmentIndex = [_cfg[s.accessibilityIdentifier] intValue];
                   s.backgroundColor = [UIColor colorWithWhite:.4 alpha:1];
                   [s addTarget:self action:@selector(cfgChoice:) forControlEvents:UIControlEventValueChanged];
@@ -489,6 +571,7 @@ jobs:
               [rows addObject:[self row:@"Джойстик" control:stick]];
               [rows addObject:[self row:@"Цвет" control:color]];
               [rows addObject:[self row:@"Стиль" control:style]];
+              [rows addObject:[self row:@"Форма" control:shape]];
               [rows addObject:[self row:@"Прицел" control:ads]];
               [rows addObject:[self row:@"Размер джойстика"
                   control:[self slider:60 to:220 value:[[self item:0][2] floatValue] action:@selector(stickSize:)]]];
@@ -500,7 +583,7 @@ jobs:
               [rows addObject:[self button:@"Настроить кнопки" action:@selector(startEdit)]];
               [rows addObject:[self button:@"Сбросить всё" action:@selector(resetAll)]];
               UILabel *by = [UILabel new];
-              by.text = @"Твик от rvkqq · версия 1.1";
+              by.text = @"Твик от rvkqq · версия 1.2";
               by.textColor = UIColor.lightGrayColor; by.textAlignment = NSTextAlignmentCenter;
               by.font = [UIFont systemFontOfSize:12];
               [rows addObject:by];
@@ -519,7 +602,7 @@ jobs:
           }
           - (void)closePanel { [_panel removeFromSuperview]; _panel = nil; _editing = NO; [self save]; [self setNeedsLayout]; }
           - (void)resetAll { [NSUserDefaults.standardUserDefaults removeObjectForKey:[self key]]; [self load]; [self closePanel]; }
-          - (void)startEdit { _editing = YES; _sel = 2; [self editorSync]; [self setNeedsLayout]; }
+          - (void)startEdit { _shift = CGPointZero; _editing = YES; _sel = 2; [self editorSync]; [self setNeedsLayout]; }
           - (void)editorSync {
               NSArray *a = [self item:_sel];
               UIStackView *btns = [[UIStackView alloc] initWithArrangedSubviews:@[
@@ -552,22 +635,34 @@ jobs:
           - (void)toggleHidden { [self set:_sel index:4 value:![[self item:_sel][4] boolValue]]; [self save]; }
 
           #pragma mark State
+          - (void)toggleEye { _off = !_off; [self tick]; }
           - (void)tick {
               UIView *g = self.game;
               if (!kxMouse) kxMouse = KXSym("_Z13CL_MouseEventiiii");
               if (!kxCatcher) kxCatcher = KXSym("_Z19Key_IsCatcherActiveii");
               if (!kxCbuf) kxCbuf = KXSym("_Z12Cbuf_AddTextiPKc");
-              if (!kxMovie) kxMovie = KXSym("_Z21R_Cinematic_IsStartedv");
-              BOOL movie = kxMovie && kxMovie();
               // menus, console and chat keep the original controls
               NSArray *shells = [g valueForKey:@"_shells"];
               BOOL fits = [shells isKindOfClass:NSArray.class] && shells.count >= 13; // unknown game version: stay off
-              BOOL active = g && fits && !movie && !g.hidden && kxMouse && !(kxCatcher && (kxCatcher(0, 0x31) & 0xff));
-              if (!active && !self.hidden) { [self releaseAll]; [self closePanel]; }
+              BOOL menu = kxCatcher && (kxCatcher(0, 0x31) & 0xff);
+              BOOL play = g && fits && !g.hidden && kxMouse && !menu;
+              BOOL active = play && !_off;
+              if (!active && !self.hidden) {
+                  KXLog([NSString stringWithFormat:@"hidden: byUser=%d menu=%d gameHid=%d", _off, menu, g.hidden]);
+                  [self releaseAll]; [self closePanel];
+              }
               self.hidden = !active;
-              g.alpha = active ? 0 : movie ? .02 : 1; // on videos: invisible, still tappable
-              g.userInteractionEnabled = !active;
-              for (UIGestureRecognizer *r in self.superview.gestureRecognizers) r.enabled = !active;
+              g.alpha = play ? 0 : 1;
+              g.userInteractionEnabled = !play;
+              for (UIGestureRecognizer *r in self.superview.gestureRecognizers) r.enabled = !play;
+              if (!_eye) { _eye = [self button:@"" action:@selector(toggleEye)]; _eye.tintColor = UIColor.whiteColor; }
+              if (_eye.superview != self.superview) [self.superview addSubview:_eye];
+              CGRect safe = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets);
+              _eye.frame = CGRectMake(self.frame.origin.x + safe.origin.x + safe.size.width * .28 + 46,
+                  self.frame.origin.y + safe.origin.y + 4, 40, 36);
+              [_eye setImage:[UIImage systemImageNamed:_off ? @"eye.slash" : @"eye"] forState:UIControlStateNormal];
+              _eye.alpha = MAX(.35, [self val:@"alpha"]);
+              [self.superview bringSubviewToFront:_eye];
               if (active && !CGRectEqualToRect(self.frame, g.frame)) self.frame = g.frame;
           }
           @end
@@ -579,7 +674,7 @@ jobs:
           }
 
           __attribute__((constructor)) static void KXInit(void) {
-              KXLog(@"1.1 loaded");
+              KXLog(@"1.2 loaded");
               dispatch_async(dispatch_get_main_queue(), ^{
                   static KXOverlay *o;
                   NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
@@ -618,10 +713,10 @@ jobs:
       - run: >
           xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0
           -dynamiclib -fobjc-arc -O2
-          -install_name @executable_path/Frameworks/KX110.dylib
+          -install_name @executable_path/Frameworks/KX120.dylib
           -framework UIKit -framework Foundation -framework QuartzCore -framework CoreMotion -framework CoreGraphics
-          KXControls.m -o KX110.dylib
+          KXControls.m -o KX120.dylib
       - uses: actions/upload-artifact@v4
         with:
-          name: KX110
-          path: KX110.dylib
+          name: KX120
+          path: KX120.dylib
