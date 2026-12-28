@@ -70,110 +70,110 @@ jobs:
 
           static NSDictionary *KXWords(void) {
               return @{
-                  @"Перезарядка": @[@"Reload", @"Recargar"],
-                  @"ОГОНЬ": @[@"FIRE", @"FUEGO"],
-                  @"Стик": @[@"Stick", @"Stick"],
-                  @"Прицел": @[@"Aim", @"Apuntar"],
-                  @"Прыжок": @[@"Jump", @"Saltar"],
-                  @"Присед": @[@"Crouch", @"Agacharse"],
-                  @"Оружие": @[@"Weapon", @"Arma"],
-                  @"Нож": @[@"Knife", @"Cuchillo"],
-                  @"Граната": @[@"Grenade", @"Granada"],
-                  @"Дым": @[@"Smoke", @"Humo"],
-                  @"Пауза": @[@"Pause", @"Pausa"],
-                  @"Задачи": @[@"Tasks", @"Objetivos"],
-                  @"Бег": @[@"Run", @"Correr"],
-                  @"Взять": @[@"Take", @"Coger"],
-                  @"Снайпер": @[@"Sniper", @"Francotirador"],
-                  @"ПНВ": @[@"NVG", @"Visor"],
-                  @"Слот 2": @[@"Slot 2", @"Ranura 2"],
-                  @"Слот 3": @[@"Slot 3", @"Ranura 3"],
-                  @"Слот 4": @[@"Slot 4", @"Ranura 4"],
-                  @"Авто": @[@"Auto", @"Auto"],
-                  @"✕ Закрыть": @[@"✕ Close", @"✕ Cerrar"],
-                  @"Чувствительность": @[@"Sensitivity", @"Sensibilidad"],
-                  @"По вертикали (x)": @[@"Vertical (x)", @"Vertical (x)"],
-                  @"Ускорение камеры": @[@"Camera boost", @"Aceleración"],
-                  @"В прицеле (x)": @[@"Aiming (x)", @"Al apuntar (x)"],
-                  @"Снайпер (x)": @[@"Sniper (x)", @"Francotirador (x)"],
-                  @"Гироскоп (сила)": @[@"Gyro strength", @"Fuerza giro"],
-                  @"Прозрачность": @[@"Opacity", @"Opacidad"],
-                  @"Скорость автоогня": @[@"Auto-fire rate", @"Cadencia auto"],
-                  @"Дистанция бега": @[@"Run distance", @"Distancia correr"],
-                  @"Угол бега (°)": @[@"Run angle (°)", @"Ángulo correr (°)"],
-                  @"Гироскоп": @[@"Gyroscope", @"Giroscopio"],
-                  @"Плавающий стик": @[@"Floating stick", @"Stick flotante"],
-                  @"Автобег (вверх)": @[@"Run by swipe up", @"Correr hacia arriba"],
-                  @"Вибрация": @[@"Haptics", @"Vibración"],
-                  @"Автоогонь (пистолеты)": @[@"Auto-fire pistols", @"Auto en pistolas"],
-                  @"Значки вместо слов": @[@"Icons, not words", @"Iconos"],
-                  @"Фиксировать бег": @[@"Lock running", @"Fijar carrera"],
-                  @"Обзор с левого огня": @[@"Look: left fire", @"Cámara: fuego izq."],
-                  @"Обзор с правого огня": @[@"Look: right fire", @"Cámara: fuego der."],
-                  @"Джойстик": @[@"Joystick", @"Joystick"],
-                  @"Цвет": @[@"Color", @"Color"],
-                  @"Стиль": @[@"Style", @"Estilo"],
-                  @"Форма": @[@"Shape", @"Forma"],
-                  @"Размер джойстика": @[@"Joystick size", @"Tamaño joystick"],
-                  @"Профиль": @[@"Profile", @"Perfil"],
-                  @"Масштаб меню": @[@"Menu scale", @"Escala menú"],
-                  @"Размер": @[@"Size", @"Tamaño"],
-                  @"Виден": @[@"Shown", @"Visible"],
-                  @"Касание": @[@"On touch", @"Al tocar"],
-                  @"Скрыт": @[@"Hidden", @"Oculto"],
-                  @"Стекло": @[@"Glass", @"Cristal"],
-                  @"Контур": @[@"Outline", @"Borde"],
-                  @"Заливка": @[@"Fill", @"Relleno"],
-                  @"Минимал": @[@"Minimal", @"Mínimo"],
-                  @"Тап": @[@"Tap", @"Toque"],
-                  @"Зажим": @[@"Hold", @"Mantener"],
-                  @"Умный": @[@"Smart", @"Mixto"],
-                  @"Круглые": @[@"Round", @"Redondos"],
-                  @"Квадратные": @[@"Square", @"Cuadrados"],
-                  @"Настроить кнопки": @[@"Edit buttons", @"Editar botones"],
-                  @"Сбросить всё": @[@"Reset all", @"Restablecer"],
-                  @"Скрыть/показать": @[@"Hide/show", @"Ocultar/ver"],
-                  @"Круг/квадрат": @[@"Round/square", @"Redondo/cuadr."],
-                  @"Готово": @[@"Done", @"Listo"],
-                  @"Значок/слово": @[@"Icon/word", @"Icono/texto"],
-                  @"Сброс кнопки": @[@"Reset button", @"Restablecer"],
-                  @"Обзор с этой кнопки: вкл": @[@"Look from this button: on", @"Cámara con este botón: sí"],
-                  @"Обзор с этой кнопки: выкл": @[@"Look from this button: off", @"Cámara con este botón: no"],
-                  @"━━  потяни, чтобы подвинуть  ━━": @[@"━━  drag to move  ━━", @"━━  arrastra para mover  ━━"],
-                  @"Твик от rvkqq · версия 1.3": @[@"Tweak by rvkqq · version 1.3", @"Tweak de rvkqq · versión 1.3"]};
+                  @"Перезарядка": @[@"Reload", @"Recargar", @"换弹", @"تلقيم", @"リロード", @"Nachladen"],
+                  @"ОГОНЬ": @[@"FIRE", @"FUEGO", @"开火", @"إطلاق", @"射撃", @"FEUER"],
+                  @"Стик": @[@"Stick", @"Stick", @"摇杆", @"عصا", @"スティック", @"Stick"],
+                  @"Прицел": @[@"Aim", @"Apuntar", @"瞄准", @"تصويب", @"照準", @"Zielen"],
+                  @"Прыжок": @[@"Jump", @"Saltar", @"跳跃", @"قفز", @"ジャンプ", @"Sprung"],
+                  @"Присед": @[@"Crouch", @"Agacharse", @"下蹲", @"انحناء", @"しゃがむ", @"Ducken"],
+                  @"Оружие": @[@"Weapon", @"Arma", @"武器", @"سلاح", @"武器", @"Waffe"],
+                  @"Нож": @[@"Knife", @"Cuchillo", @"刀", @"سكين", @"ナイフ", @"Messer"],
+                  @"Граната": @[@"Grenade", @"Granada", @"手雷", @"قنبلة", @"手榴弾", @"Granate"],
+                  @"Дым": @[@"Smoke", @"Humo", @"烟雾", @"دخان", @"煙幕", @"Rauch"],
+                  @"Пауза": @[@"Pause", @"Pausa", @"暂停", @"إيقاف", @"一時停止", @"Pause"],
+                  @"Задачи": @[@"Tasks", @"Objetivos", @"任务", @"المهام", @"任務", @"Ziele"],
+                  @"Бег": @[@"Run", @"Correr", @"奔跑", @"جري", @"走る", @"Rennen"],
+                  @"Взять": @[@"Take", @"Coger", @"拾取", @"التقاط", @"拾う", @"Nehmen"],
+                  @"Снайпер": @[@"Sniper", @"Francotirador", @"狙击", @"قناص", @"狙撃", @"Sniper"],
+                  @"ПНВ": @[@"NVG", @"Visor", @"夜视", @"ليلي", @"暗視", @"Nachtsicht"],
+                  @"Слот 2": @[@"Slot 2", @"Ranura 2", @"栏位2", @"خانة 2", @"スロット2", @"Slot 2"],
+                  @"Слот 3": @[@"Slot 3", @"Ranura 3", @"栏位3", @"خانة 3", @"スロット3", @"Slot 3"],
+                  @"Слот 4": @[@"Slot 4", @"Ranura 4", @"栏位4", @"خانة 4", @"スロット4", @"Slot 4"],
+                  @"Авто": @[@"Auto", @"Auto", @"连发", @"تلقائي", @"連射", @"Auto"],
+                  @"✕ Закрыть": @[@"✕ Close", @"✕ Cerrar", @"✕ 关闭", @"✕ إغلاق", @"✕ 閉じる", @"✕ Schließen"],
+                  @"Чувствительность": @[@"Sensitivity", @"Sensibilidad", @"灵敏度", @"الحساسية", @"感度", @"Empfindlichkeit"],
+                  @"По вертикали (x)": @[@"Vertical (x)", @"Vertical (x)", @"垂直 (x)", @"عمودي (x)", @"垂直 (x)", @"Vertikal (x)"],
+                  @"Ускорение камеры": @[@"Camera boost", @"Aceleración", @"视角加速", @"تسارع الكاميرا", @"視点加速", @"Beschleunigung"],
+                  @"В прицеле (x)": @[@"Aiming (x)", @"Al apuntar (x)", @"开镜 (x)", @"عند التصويب (x)", @"照準中 (x)", @"Beim Zielen (x)"],
+                  @"Снайпер (x)": @[@"Sniper (x)", @"Francotirador (x)", @"狙击 (x)", @"القناص (x)", @"狙撃 (x)", @"Sniper (x)"],
+                  @"Гироскоп (сила)": @[@"Gyro strength", @"Fuerza giro", @"陀螺仪强度", @"قوة الجيرو", @"ジャイロ強度", @"Gyro-Stärke"],
+                  @"Прозрачность": @[@"Opacity", @"Opacidad", @"不透明度", @"الشفافية", @"不透明度", @"Deckkraft"],
+                  @"Скорость автоогня": @[@"Auto-fire rate", @"Cadencia auto", @"连发速度", @"سرعة الإطلاق", @"連射速度", @"Feuerrate"],
+                  @"Дистанция бега": @[@"Run distance", @"Distancia correr", @"奔跑距离", @"مسافة الجري", @"走る距離", @"Laufdistanz"],
+                  @"Угол бега (°)": @[@"Run angle (°)", @"Ángulo correr (°)", @"奔跑角度 (°)", @"زاوية الجري (°)", @"走る角度 (°)", @"Laufwinkel (°)"],
+                  @"Гироскоп": @[@"Gyroscope", @"Giroscopio", @"陀螺仪", @"الجيروسكوب", @"ジャイロ", @"Gyroskop"],
+                  @"Плавающий стик": @[@"Floating stick", @"Stick flotante", @"浮动摇杆", @"عصا متحركة", @"可動スティック", @"Freier Stick"],
+                  @"Автобег (вверх)": @[@"Run by swipe up", @"Correr hacia arriba", @"上滑奔跑", @"جري بالسحب", @"上スワイプで走る", @"Laufen per Wisch"],
+                  @"Вибрация": @[@"Haptics", @"Vibración", @"震动", @"اهتزاز", @"振動", @"Vibration"],
+                  @"Автоогонь (пистолеты)": @[@"Auto-fire pistols", @"Auto en pistolas", @"手枪连发", @"تلقائي للمسدس", @"拳銃の連射", @"Auto für Pistolen"],
+                  @"Значки вместо слов": @[@"Icons, not words", @"Iconos", @"图标代替文字", @"أيقونات", @"アイコン表示", @"Symbole"],
+                  @"Фиксировать бег": @[@"Lock running", @"Fijar carrera", @"锁定奔跑", @"تثبيت الجري", @"走行ロック", @"Lauf halten"],
+                  @"Обзор с левого огня": @[@"Look: left fire", @"Cámara: fuego izq.", @"左开火键转视角", @"نظر بزر اليسار", @"左射撃で視点", @"Blick: links"],
+                  @"Обзор с правого огня": @[@"Look: right fire", @"Cámara: fuego der.", @"右开火键转视角", @"نظر بزر اليمين", @"右射撃で視点", @"Blick: rechts"],
+                  @"Джойстик": @[@"Joystick", @"Joystick", @"摇杆", @"عصا التحكم", @"ジョイスティック", @"Joystick"],
+                  @"Цвет": @[@"Color", @"Color", @"颜色", @"اللون", @"色", @"Farbe"],
+                  @"Стиль": @[@"Style", @"Estilo", @"样式", @"النمط", @"スタイル", @"Stil"],
+                  @"Форма": @[@"Shape", @"Forma", @"形状", @"الشكل", @"形", @"Form"],
+                  @"Размер джойстика": @[@"Joystick size", @"Tamaño joystick", @"摇杆大小", @"حجم العصا", @"スティックの大きさ", @"Stickgröße"],
+                  @"Профиль": @[@"Profile", @"Perfil", @"配置", @"الملف", @"プロファイル", @"Profil"],
+                  @"Масштаб меню": @[@"Menu scale", @"Escala menú", @"菜单缩放", @"حجم القائمة", @"メニュー倍率", @"Menügröße"],
+                  @"Размер": @[@"Size", @"Tamaño", @"大小", @"الحجم", @"大きさ", @"Größe"],
+                  @"Виден": @[@"Shown", @"Visible", @"显示", @"ظاهر", @"表示", @"Sichtbar"],
+                  @"Касание": @[@"On touch", @"Al tocar", @"触摸时", @"عند اللمس", @"タッチ時", @"Bei Berührung"],
+                  @"Скрыт": @[@"Hidden", @"Oculto", @"隐藏", @"مخفي", @"非表示", @"Versteckt"],
+                  @"Стекло": @[@"Glass", @"Cristal", @"玻璃", @"زجاج", @"ガラス", @"Glas"],
+                  @"Контур": @[@"Outline", @"Borde", @"描边", @"إطار", @"枠線", @"Umriss"],
+                  @"Заливка": @[@"Fill", @"Relleno", @"填充", @"تعبئة", @"塗り", @"Gefüllt"],
+                  @"Минимал": @[@"Minimal", @"Mínimo", @"极简", @"بسيط", @"ミニマル", @"Minimal"],
+                  @"Тап": @[@"Tap", @"Toque", @"点按", @"نقرة", @"タップ", @"Tippen"],
+                  @"Зажим": @[@"Hold", @"Mantener", @"按住", @"ضغط", @"長押し", @"Halten"],
+                  @"Умный": @[@"Smart", @"Mixto", @"智能", @"ذكي", @"スマート", @"Smart"],
+                  @"Круглые": @[@"Round", @"Redondos", @"圆形", @"دائري", @"丸", @"Rund"],
+                  @"Квадратные": @[@"Square", @"Cuadrados", @"方形", @"مربع", @"四角", @"Eckig"],
+                  @"Настроить кнопки": @[@"Edit buttons", @"Editar botones", @"编辑按键", @"تعديل الأزرار", @"ボタン編集", @"Tasten anpassen"],
+                  @"Сбросить всё": @[@"Reset all", @"Restablecer", @"全部重置", @"إعادة ضبط الكل", @"すべてリセット", @"Alles zurücksetzen"],
+                  @"Скрыть/показать": @[@"Hide/show", @"Ocultar/ver", @"隐藏/显示", @"إخفاء/إظهار", @"表示切替", @"Ein/Aus"],
+                  @"Круг/квадрат": @[@"Round/square", @"Redondo/cuadr.", @"圆/方", @"دائرة/مربع", @"丸/四角", @"Rund/eckig"],
+                  @"Готово": @[@"Done", @"Listo", @"完成", @"تم", @"完了", @"Fertig"],
+                  @"Значок/слово": @[@"Icon/word", @"Icono/texto", @"图标/文字", @"أيقونة/نص", @"アイコン/文字", @"Symbol/Text"],
+                  @"Сброс кнопки": @[@"Reset button", @"Restablecer", @"重置按键", @"إعادة الزر", @"ボタン初期化", @"Taste zurück"],
+                  @"Обзор с этой кнопки: вкл": @[@"Look from this button: on", @"Cámara con este botón: sí", @"此键转视角：开", @"النظر بهذا الزر: نعم", @"このボタンで視点：オン", @"Blick mit Taste: an"],
+                  @"Обзор с этой кнопки: выкл": @[@"Look from this button: off", @"Cámara con este botón: no", @"此键转视角：关", @"النظر بهذا الزر: لا", @"このボタンで視点：オフ", @"Blick mit Taste: aus"],
+                  @"━━  потяни, чтобы подвинуть  ━━": @[@"━━  drag to move  ━━", @"━━  arrastra para mover  ━━", @"━━  拖动移动  ━━", @"━━  اسحب للتحريك  ━━", @"━━  ドラッグで移動  ━━", @"━━  zum Bewegen ziehen  ━━"],
+                  @"Твик от rvkqq · версия 1.4": @[@"Tweak by rvkqq · version 1.4", @"Tweak de rvkqq · versión 1.4", @"rvkqq 制作 · 版本 1.4", @"من rvkqq · الإصدار 1.4", @"作者 rvkqq · バージョン 1.4", @"Tweak von rvkqq · Version 1.4"]};
           }
           static NSDictionary *KXHelp(void) {
               return @{
-                  @"Чувствительность": @[@"How fast a swipe turns the camera.", @"Velocidad de la cámara al deslizar."],
-                  @"По вертикали (x)": @[@"Multiplier for looking up and down only.", @"Multiplicador solo para arriba y abajo."],
-                  @"Ускорение камеры": @[@"Fast swipes turn more, slow ones stay precise. 0 = off.", @"Deslizar rápido gira más. 0 = apagado."],
-                  @"В прицеле (x)": @[@"Sensitivity multiplier while aiming.", @"Sensibilidad al apuntar."],
-                  @"Снайпер (x)": @[@"Sensitivity while holding the Sniper button.", @"Sensibilidad con el botón Francotirador."],
-                  @"Гироскоп (сила)": @[@"How strongly tilting the phone moves the aim.", @"Fuerza del movimiento del teléfono."],
-                  @"Прозрачность": @[@"Opacity of all buttons. Each one also has its own.", @"Opacidad de todos los botones."],
-                  @"Скорость автоогня": @[@"Shots per second for single-shot guns.", @"Disparos por segundo en armas semiautomáticas."],
-                  @"Дистанция бега": @[@"How far up the finger must go to run.", @"Cuánto subir el dedo para correr."],
-                  @"Угол бега (°)": @[@"How far left or right still counts as running.", @"Margen a los lados para seguir corriendo."],
-                  @"Гироскоп": @[@"Aim by tilting the phone.", @"Apuntar inclinando el teléfono."],
-                  @"Плавающий стик": @[@"The stick appears where you touch, bottom left.", @"El stick aparece donde tocas."],
-                  @"Автобег (вверх)": @[@"Swipe the stick far up to run.", @"Desliza hacia arriba para correr."],
-                  @"Фиксировать бег": @[@"Off: stops when you let go. On: keeps running.", @"No: para al soltar. Sí: sigue corriendo."],
-                  @"Вибрация": @[@"A light tap when you press a button.", @"Vibración suave al pulsar."],
-                  @"Автоогонь (пистолеты)": @[@"Hold fire and single-shot guns keep shooting. Automatic guns are not affected.", @"Mantén y las armas semiautomáticas siguen disparando. Las automáticas no cambian."],
-                  @"Значки вместо слов": @[@"Pictures or words on buttons.", @"Dibujos o palabras en los botones."],
-                  @"Обзор с левого огня": @[@"On: dragging on the left fire button turns the camera.", @"Sí: arrastrar el fuego izquierdo gira la cámara."],
-                  @"Обзор с правого огня": @[@"On: dragging on the right fire button turns the camera.", @"Sí: arrastrar el fuego derecho gira la cámara."],
-                  @"Джойстик": @[@"Always shown, only on touch, or hidden but working.", @"Siempre, solo al tocar, u oculto."],
-                  @"Цвет": @[@"Color of all buttons.", @"Color de los botones."],
-                  @"Стиль": @[@"Glass, outline, fill or minimal.", @"Cristal, borde, relleno o mínimo."],
-                  @"Форма": @[@"All buttons round or square.", @"Todos redondos o cuadrados."],
-                  @"Прицел": @[@"Tap: on/off. Hold: while pressed. Smart: both.", @"Toque, mantener, o ambos."],
-                  @"Размер джойстика": @[@"Size of the circle only. Running is not affected.", @"Solo el tamaño del círculo."],
-                  @"Профиль": @[@"Three separate layouts and settings.", @"Tres configuraciones separadas."],
-                  @"Масштаб меню": @[@"Size of this settings window.", @"Tamaño de esta ventana."]};
+                  @"Чувствительность": @[@"How fast a swipe turns the camera.", @"Velocidad de la cámara al deslizar.", @"滑动时视角转动速度。", @"سرعة الكاميرا عند السحب.", @"スワイプでの視点速度。", @"Wie schnell sich die Kamera dreht."],
+                  @"По вертикали (x)": @[@"Multiplier for looking up and down only.", @"Multiplicador solo para arriba y abajo.", @"仅影响上下视角。", @"للنظر لأعلى وأسفل فقط.", @"上下の視点のみ。", @"Nur für oben und unten."],
+                  @"Ускорение камеры": @[@"Fast swipes turn more, slow ones stay precise. 0 = off.", @"Deslizar rápido gira más. 0 = apagado.", @"快速滑动转得更多。0 为关闭。", @"السحب السريع يدير أكثر. 0 = إيقاف.", @"速いスワイプで大きく回る。0でオフ。", @"Schnell wischen dreht mehr. 0 = aus."],
+                  @"В прицеле (x)": @[@"Sensitivity multiplier while aiming.", @"Sensibilidad al apuntar.", @"开镜时的灵敏度。", @"الحساسية أثناء التصويب.", @"照準中の感度。", @"Empfindlichkeit beim Zielen."],
+                  @"Снайпер (x)": @[@"Sensitivity while holding the Sniper button.", @"Sensibilidad con el botón Francotirador.", @"按住狙击键时的灵敏度。", @"الحساسية مع زر القناص.", @"狙撃ボタン中の感度。", @"Empfindlichkeit mit Sniper-Taste."],
+                  @"Гироскоп (сила)": @[@"How strongly tilting the phone moves the aim.", @"Fuerza del movimiento del teléfono.", @"倾斜手机移动准星的幅度。", @"قوة تأثير إمالة الهاتف.", @"端末の傾きの効き。", @"Wie stark das Neigen wirkt."],
+                  @"Прозрачность": @[@"Opacity of all buttons. Each one also has its own.", @"Opacidad de todos los botones.", @"所有按键的不透明度。", @"شفافية كل الأزرار.", @"全ボタンの不透明度。", @"Deckkraft aller Tasten."],
+                  @"Скорость автоогня": @[@"Shots per second for single-shot guns.", @"Disparos por segundo en armas semiautomáticas.", @"单发武器每秒射击次数。", @"طلقات في الثانية للأسلحة الفردية.", @"単発武器の毎秒射撃数。", @"Schüsse pro Sekunde für Einzelfeuer."],
+                  @"Дистанция бега": @[@"How far up the finger must go to run.", @"Cuánto subir el dedo para correr.", @"手指上移多远开始奔跑。", @"المسافة اللازمة لبدء الجري.", @"走り始めるまでの距離。", @"Wie weit nach oben zum Rennen."],
+                  @"Угол бега (°)": @[@"How far left or right still counts as running.", @"Margen a los lados para seguir corriendo.", @"左右偏移多少仍算奔跑。", @"الميل المسموح أثناء الجري.", @"走れる左右の角度。", @"Erlaubte Abweichung beim Rennen."],
+                  @"Гироскоп": @[@"Aim by tilting the phone.", @"Apuntar inclinando el teléfono.", @"倾斜手机瞄准。", @"التصويب بإمالة الهاتف.", @"端末を傾けて照準。", @"Zielen durch Neigen."],
+                  @"Плавающий стик": @[@"The stick appears where you touch, bottom left.", @"El stick aparece donde tocas.", @"摇杆出现在左下触摸处。", @"تظهر العصا حيث تلمس.", @"触れた場所にスティック。", @"Stick erscheint am Finger."],
+                  @"Автобег (вверх)": @[@"Swipe the stick far up to run.", @"Desliza hacia arriba para correr.", @"摇杆上推即奔跑。", @"اسحب لأعلى للجري.", @"上に大きく倒すと走る。", @"Weit hochwischen zum Rennen."],
+                  @"Фиксировать бег": @[@"Off: stops when you let go. On: keeps running.", @"No: para al soltar. Sí: sigue corriendo.", @"关：松手即停。开：持续奔跑。", @"إيقاف: تتوقف عند الرفع. تشغيل: تستمر.", @"オフ：離すと止まる。オン：走り続ける。", @"Aus: Stopp beim Loslassen."],
+                  @"Вибрация": @[@"A light tap when you press a button.", @"Vibración suave al pulsar.", @"按键时轻微震动。", @"اهتزاز خفيف عند الضغط.", @"押すと軽く振動。", @"Leichtes Feedback beim Drücken."],
+                  @"Автоогонь (пистолеты)": @[@"Hold fire and single-shot guns keep shooting. Automatic guns are not affected.", @"Mantén y las armas semiautomáticas siguen disparando. Las automáticas no cambian.", @"按住开火，单发武器连续射击。自动武器不受影响。", @"اضغط مطولا لتطلق الأسلحة الفردية باستمرار.", @"長押しで単発武器が連射。自動武器はそのまま。", @"Halten: Einzelfeuerwaffen schießen weiter."],
+                  @"Значки вместо слов": @[@"Pictures or words on buttons.", @"Dibujos o palabras en los botones.", @"按键显示图标或文字。", @"صور أو كلمات على الأزرار.", @"ボタンに絵か文字。", @"Bilder oder Wörter."],
+                  @"Обзор с левого огня": @[@"On: dragging on the left fire button turns the camera.", @"Sí: arrastrar el fuego izquierdo gira la cámara.", @"开：拖动左开火键可转视角。", @"السحب على الزر الأيسر يدير الكاميرا.", @"左射撃のドラッグで視点移動。", @"Linke Feuertaste dreht die Kamera."],
+                  @"Обзор с правого огня": @[@"On: dragging on the right fire button turns the camera.", @"Sí: arrastrar el fuego derecho gira la cámara.", @"开：拖动右开火键可转视角。", @"السحب على الزر الأيمن يدير الكاميرا.", @"右射撃のドラッグで視点移動。", @"Rechte Feuertaste dreht die Kamera."],
+                  @"Джойстик": @[@"Always shown, only on touch, or hidden but working.", @"Siempre, solo al tocar, u oculto.", @"常显、触摸时显示或隐藏。", @"دائما، عند اللمس، أو مخفية.", @"常時、タッチ時、非表示。", @"Immer, bei Berührung oder versteckt."],
+                  @"Цвет": @[@"Color of all buttons.", @"Color de los botones.", @"所有按键颜色。", @"لون الأزرار.", @"ボタンの色。", @"Farbe der Tasten."],
+                  @"Стиль": @[@"Glass, outline, fill or minimal.", @"Cristal, borde, relleno o mínimo.", @"玻璃、描边、填充或极简。", @"زجاج أو إطار أو تعبئة أو بسيط.", @"ガラス、枠、塗り、ミニマル。", @"Glas, Umriss, gefüllt, minimal."],
+                  @"Форма": @[@"All buttons round or square.", @"Todos redondos o cuadrados.", @"全部圆形或方形。", @"كلها دائرية أو مربعة.", @"すべて丸か四角。", @"Alle rund oder eckig."],
+                  @"Прицел": @[@"Tap: on/off. Hold: while pressed. Smart: both.", @"Toque, mantener, o ambos.", @"点按切换、按住，或两者。", @"نقرة أو ضغط أو كلاهما.", @"タップ、長押し、両方。", @"Tippen, Halten oder beides."],
+                  @"Размер джойстика": @[@"Size of the circle only. Running is not affected.", @"Solo el tamaño del círculo.", @"仅改变大小，不影响奔跑。", @"الحجم فقط ولا يؤثر على الجري.", @"大きさのみ。走りには影響なし。", @"Nur die Größe des Kreises."],
+                  @"Профиль": @[@"Three separate layouts and settings.", @"Tres configuraciones separadas.", @"三套独立布局。", @"ثلاثة إعدادات منفصلة.", @"3つの個別設定。", @"Drei getrennte Layouts."],
+                  @"Масштаб меню": @[@"Size of this settings window.", @"Tamaño de esta ventana.", @"此设置窗口的大小。", @"حجم هذه النافذة.", @"この画面の大きさ。", @"Größe dieses Fensters."]};
           }
-          static int KXLang(void) { // 0 ru, 1 en, 2 es
-              return (int)MIN(2, MAX(0, [NSUserDefaults.standardUserDefaults integerForKey:@"kx.lang"]));
+          static int KXLang(void) { // 0 ru, 1 en, 2 es, 3 zh, 4 ar, 5 ja, 6 de
+              return (int)MIN(6, MAX(0, [NSUserDefaults.standardUserDefaults integerForKey:@"kx.lang"]));
           }
           static NSString *KXT(NSString *s) {
               int l = KXLang();
@@ -193,6 +193,52 @@ jobs:
               int w = ps ? kxWeapon(ps) : 0;
               char *def = w > 0 ? kxDef(w) : NULL;
               return def && *(int *)(def + 0x218) == 1;
+          }
+
+          // icons SF Symbols lacks, drawn on a 100 x 100 grid
+          static UIImage *KXIcon(int shell, CGFloat side) {
+              if (shell != 5 && shell != 12 && shell != 4 && shell != -2) return nil;
+              UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side)];
+              UIImage *img = [r imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                  CGContextScaleCTM(ctx.CGContext, side / 100, side / 100);
+                  [UIColor.whiteColor set];
+                  UIBezierPath *p = [UIBezierPath bezierPath];
+                  void (^poly)(NSArray *) = ^(NSArray *v) {
+                      UIBezierPath *q = [UIBezierPath bezierPath];
+                      for (NSUInteger n = 0; n + 1 < v.count; n += 2) {
+                          CGPoint pt = CGPointMake([v[n] doubleValue], [v[n + 1] doubleValue]);
+                          if (n) [q addLineToPoint:pt]; else [q moveToPoint:pt];
+                      }
+                      [q closePath]; [q fill];
+                  };
+                  if (shell == 12) { // knife: blade, guard, handle
+                      poly(@[@92, @8, @86, @40, @48, @72, @36, @60, @66, @24]);
+                      poly(@[@28, @54, @54, @80, @47, @86, @22, @61]);
+                      poly(@[@28, @68, @40, @80, @18, @96, @6, @84]);
+                  } else if (shell == 4) { // grenade
+                      [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(22, 32, 56, 64)] fill];
+                      [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(38, 18, 24, 18) cornerRadius:4] fill];
+                      poly(@[@56, @16, @82, @24, @86, @54, @78, @56, @74, @32, @56, @26]);
+                      p = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(18, 6, 24, 24)]; p.lineWidth = 6; [p stroke];
+                  } else if (shell == 5) { // aim: ring, four ticks, dot
+                      p = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(18, 18, 64, 64)]; p.lineWidth = 6; [p stroke];
+                      for (int k = 0; k < 2; k++) {
+                          for (int m = 0; m < 2; m++) {
+                              CGRect t = k ? CGRectMake(m ? 70 : 4, 47, 26, 6) : CGRectMake(47, m ? 70 : 4, 6, 26);
+                              [[UIBezierPath bezierPathWithRoundedRect:t cornerRadius:3] fill];
+                          }
+                      }
+                      [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(44, 44, 12, 12)] fill];
+                  } else { // sniper rifle with a scope
+                      poly(@[@2, @52, @24, @46, @62, @46, @62, @58, @34, @58, @28, @68, @20, @68, @22, @60, @4, @72]);
+                      poly(@[@60, @49, @99, @49, @99, @54, @60, @54]);
+                      poly(@[@38, @57, @48, @57, @52, @72, @43, @73]);
+                      [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(24, 28, 44, 11) cornerRadius:5] fill];
+                      poly(@[@34, @38, @40, @38, @40, @47, @34, @47]);
+                      poly(@[@52, @38, @58, @38, @58, @47, @52, @47]);
+                  }
+              }];
+              return [img imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
           }
 
           @interface KXOverlay : UIView
@@ -249,7 +295,7 @@ jobs:
               _gear = [self button:@"" action:@selector(openSettings)];
               _gear.tintColor = UIColor.whiteColor;
               [_gear setImage:[UIImage systemImageNamed:@"gearshape.fill" withConfiguration:
-                  [UIImageSymbolConfiguration configurationWithPointSize:26]] forState:UIControlStateNormal];
+                  [UIImageSymbolConfiguration configurationWithPointSize:20]] forState:UIControlStateNormal];
               [self addSubview:_gear];
               CADisplayLink *l = [CADisplayLink displayLinkWithTarget:self selector:@selector(frameTick:)];
               [l addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
@@ -337,6 +383,7 @@ jobs:
                   if ([_cfg[@"icons"] boolValue] != ([self prop:i at:7] != 0))
                       img = [UIImage systemImageNamed:@(ICON[i]) withConfiguration:
                           [UIImageSymbolConfiguration configurationWithPointSize:size * .36 weight:UIImageSymbolWeightLight]];
+                  if (img) img = KXIcon(D[i].shell, size * .52) ?: img; // words stay words
                   b.tintColor = style == 3 ? tint : UIColor.whiteColor;
                   [b setTitleColor:b.tintColor forState:UIControlStateNormal];
                   [b setImage:img forState:UIControlStateNormal];
@@ -349,7 +396,7 @@ jobs:
               _knob.center = CGPointMake(_views[0].center.x + _ax * _views[0].bounds.size.width / 2,
                                          _views[0].center.y + _ay * _views[0].bounds.size.width / 2);
               CGRect r = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets);
-              _gear.frame = CGRectMake(r.origin.x + r.size.width * .245, r.origin.y + 2, 58, 50);
+              _gear.frame = CGRectMake(r.origin.x + r.size.width * .245, r.origin.y + 4, 46, 40);
           }
 
           #pragma mark Game input
@@ -714,11 +761,30 @@ jobs:
               [rows addObject:[self row:@"Джойстик" control:stick]];
               [rows addObject:[self row:@"Цвет" control:color]];
               [rows addObject:[self row:@"Стиль" control:style]];
-              UISegmentedControl *lang = [[UISegmentedControl alloc] initWithItems:@[@"Русский", @"English", @"Español"]];
-              lang.selectedSegmentIndex = KXLang();
-              lang.backgroundColor = [UIColor colorWithWhite:.4 alpha:1];
-              [lang addTarget:self action:@selector(language:) forControlEvents:UIControlEventValueChanged];
+              UIScrollView *lang = [UIScrollView new];
+              lang.showsHorizontalScrollIndicator = NO;
+              [lang.heightAnchor constraintEqualToConstant:36].active = YES;
+              NSArray *langs = @[@"Русский", @"English", @"Español", @"中文", @"العربية", @"日本語", @"Deutsch"];
+              UIStackView *chips = [UIStackView new];
+              chips.spacing = 8; chips.translatesAutoresizingMaskIntoConstraints = NO;
+              for (NSInteger n = 0; n < (NSInteger)langs.count; n++) {
+                  UIButton *chip = [self button:langs[n] action:@selector(language:)];
+                  chip.tag = n;
+                  if (n == KXLang()) chip.backgroundColor = UIColor.systemBlueColor;
+                  [chip.widthAnchor constraintEqualToConstant:96].active = YES;
+                  [chips addArrangedSubview:chip];
+              }
+              [lang addSubview:chips];
+              [NSLayoutConstraint activateConstraints:@[
+                  [chips.leadingAnchor constraintEqualToAnchor:lang.contentLayoutGuide.leadingAnchor],
+                  [chips.trailingAnchor constraintEqualToAnchor:lang.contentLayoutGuide.trailingAnchor],
+                  [chips.topAnchor constraintEqualToAnchor:lang.contentLayoutGuide.topAnchor],
+                  [chips.heightAnchor constraintEqualToAnchor:lang.frameLayoutGuide.heightAnchor]]];
               [rows insertObject:lang atIndex:1];
+              dispatch_async(dispatch_get_main_queue(), ^{ // bring the chosen language into view
+                  [lang layoutIfNeeded];
+                  [lang scrollRectToVisible:((UIView *)chips.arrangedSubviews[KXLang()]).frame animated:NO];
+              });
               [rows addObject:[self row:@"Масштаб меню" control:scale]];
               [rows addObject:[self row:@"Форма" control:shape]];
               [rows addObject:[self row:@"Прицел" control:ads]];
@@ -732,7 +798,7 @@ jobs:
               [rows addObject:[self button:@"Настроить кнопки" action:@selector(startEdit)]];
               [rows addObject:[self button:@"Сбросить всё" action:@selector(resetAll)]];
               UILabel *by = [UILabel new];
-              by.text = KXT(@"Твик от rvkqq · версия 1.3");
+              by.text = KXT(@"Твик от rvkqq · версия 1.4");
               by.textColor = UIColor.lightGrayColor; by.textAlignment = NSTextAlignmentCenter;
               by.font = [UIFont systemFontOfSize:12];
               [rows addObject:by];
@@ -744,8 +810,8 @@ jobs:
               [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"kx.profile"];
               [self load]; [self openSettings];
           }
-          - (void)language:(UISegmentedControl *)s {
-              [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"kx.lang"];
+          - (void)language:(UIButton *)s {
+              [NSUserDefaults.standardUserDefaults setInteger:s.tag forKey:@"kx.lang"];
               [self setNeedsLayout]; [self openSettings];
           }
           - (void)cfgSlider:(UISlider *)s { _cfg[s.accessibilityIdentifier] = @(s.value); [self save]; [self setNeedsLayout]; }
@@ -825,8 +891,8 @@ jobs:
               if (!_eye) { _eye = [self button:@"" action:@selector(toggleEye)]; _eye.tintColor = UIColor.whiteColor; }
               if (_eye.superview != self.superview) [self.superview addSubview:_eye];
               CGRect safe = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets);
-              _eye.frame = CGRectMake(self.frame.origin.x + safe.origin.x + safe.size.width * .245 + 64,
-                  self.frame.origin.y + safe.origin.y + 2, 58, 50);
+              _eye.frame = CGRectMake(self.frame.origin.x + safe.origin.x + safe.size.width * .245 + 52,
+                  self.frame.origin.y + safe.origin.y + 4, 46, 40);
               [_eye setImage:[UIImage systemImageNamed:_off ? @"eye.slash" : @"eye"] forState:UIControlStateNormal];
               _eye.alpha = MAX(.35, [self val:@"alpha"]);
               [self.superview bringSubviewToFront:_eye];
@@ -841,7 +907,7 @@ jobs:
           }
 
           __attribute__((constructor)) static void KXInit(void) {
-              KXLog(@"1.3 loaded");
+              KXLog(@"1.4 loaded");
               dispatch_async(dispatch_get_main_queue(), ^{
                   static KXOverlay *o;
                   NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
@@ -880,10 +946,10 @@ jobs:
       - run: >
           xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0
           -dynamiclib -fobjc-arc -O2
-          -install_name @executable_path/Frameworks/KX130.dylib
+          -install_name @executable_path/Frameworks/KX140.dylib
           -framework UIKit -framework Foundation -framework QuartzCore -framework CoreMotion -framework CoreGraphics
-          KXControls.m -o KX130.dylib
+          KXControls.m -o KX140.dylib
       - uses: actions/upload-artifact@v4
         with:
-          name: KX130
-          path: KX130.dylib
+          name: KX140
+          path: KX140.dylib
