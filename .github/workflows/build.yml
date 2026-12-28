@@ -24,6 +24,14 @@ jobs:
               }
               return p;
           }
+          // Documents/kxcontrols.log shows how far the tweak got
+          static void KXLog(NSString *m) {
+              NSString *p = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/kxcontrols.log"];
+              NSString *old = [NSString stringWithContentsOfFile:p encoding:NSUTF8StringEncoding error:nil] ?: @"";
+              if (old.length > 4000) old = [old substringFromIndex:old.length - 2000];
+              [[old stringByAppendingFormat:@"%@ %@\n", NSDate.date, m] writeToFile:p atomically:YES
+                  encoding:NSUTF8StringEncoding error:nil];
+          }
           static void (*kxMouse)(int, int, int, int);
           static int (*kxCatcher)(int, int);
           static void (*kxCbuf)(int, const char *);
@@ -515,7 +523,9 @@ jobs:
               if (!kxCatcher) kxCatcher = KXSym("_Z19Key_IsCatcherActiveii");
               if (!kxCbuf) kxCbuf = KXSym("_Z12Cbuf_AddTextiPKc");
               // menus, console and chat keep the original controls
-              BOOL active = g && !g.hidden && kxMouse && !(kxCatcher && (kxCatcher(0, 0x31) & 0xff));
+              NSArray *shells = [g valueForKey:@"_shells"];
+              BOOL fits = [shells isKindOfClass:NSArray.class] && shells.count >= 13; // unknown game version: stay off
+              BOOL active = g && fits && !g.hidden && kxMouse && !(kxCatcher && (kxCatcher(0, 0x31) & 0xff));
               if (!active && !self.hidden) { [self releaseAll]; [self closePanel]; }
               self.hidden = !active;
               g.alpha = active ? 0 : 1;
@@ -532,8 +542,14 @@ jobs:
           }
 
           __attribute__((constructor)) static void KXInit(void) {
+              KXLog(@"1.0.2 loaded");
               dispatch_async(dispatch_get_main_queue(), ^{
                   static KXOverlay *o;
+                  NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+                  // two launches that died early: leave the game alone once
+                  if ([d integerForKey:@"kx.boot"] >= 2) {
+                      KXLog(@"safe mode, overlay off for this launch"); [d setInteger:0 forKey:@"kx.boot"]; return;
+                  }
                   NSTimer *t = [NSTimer timerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *timer) {
                       Class c = NSClassFromString(@"KISTouchControls");
                       if (!c) return;
@@ -542,15 +558,21 @@ jobs:
                               if (![s isKindOfClass:UIWindowScene.class]) continue;
                               for (UIWindow *w in ((UIWindowScene *)s).windows) {
                                   UIView *g = KXFind(w, c);
-                                  if (!g) continue;
+                                  if (!g || g.hidden) continue; // stay out of the way until gameplay starts
                                   [o removeFromSuperview];
                                   o = [[KXOverlay alloc] initWithFrame:g.frame];
                                   o.game = g; o.hidden = YES;
+                                  KXLog(@"game controls found, overlay added");
+                                  [d setInteger:[d integerForKey:@"kx.boot"] + 1 forKey:@"kx.boot"]; [d synchronize];
+                                  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                                      [d setInteger:0 forKey:@"kx.boot"]; KXLog(@"20 s without a crash");
+                                  });
                                   [g.superview insertSubview:o aboveSubview:g];
                               }
                           }
                       }
-                      [o tick];
+                      @try { [o tick]; }
+                      @catch (NSException *ex) { KXLog(ex.description); [timer invalidate]; [o removeFromSuperview]; }
                   }];
                   [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
               });
