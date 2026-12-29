@@ -135,34 +135,37 @@ jobs:
               return YES;
           }
 
-          // "Some Folder/Main/iw_00.iwd" -> "main/iw_00.iwd"; nil for anything the game does not need
-          static NSString *KXTarget(NSString *name, NSString *prefix) {
-              if (![name hasPrefix:prefix] || [name hasSuffix:@"/"]) return nil;
-              NSMutableArray *parts = [[[name substringFromIndex:prefix.length] componentsSeparatedByString:@"/"] mutableCopy];
-              if ([parts containsObject:@".."] || [parts containsObject:@""] || [parts.lastObject hasPrefix:@"._"]) return nil;
-              NSString *top = [parts.firstObject lowercaseString]; // iOS names are case sensitive
-              BOOL file = parts.count == 1 && [top isEqualToString:@"localization.txt"];
-              if (!file && !(parts.count > 1 && ([top isEqualToString:@"main"] || [top isEqualToString:@"zone"]))) return nil;
-              parts[0] = top;
-              NSString *low = [parts.lastObject lowercaseString];
-              if ([low hasSuffix:@".iwd"] || [low hasSuffix:@".ff"]) parts[parts.count - 1] = low;
-              return [parts componentsJoinedByString:@"/"];
+          static NSString *KXLanguage(void) { // first line of localization.txt
+              NSString *s = [NSString stringWithContentsOfFile:[KXDocs() stringByAppendingPathComponent:@"localization.txt"]
+                  usedEncoding:nil error:nil];
+              NSString *l = [[s componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet].firstObject
+                  stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+              return l.length && ![l containsString:@"/"] && ![l containsString:@"."] ? l : @"english";
           }
-          static NSString *KXPrefix(NSArray<NSString *> *names) {
-              for (NSString *mark in @[@"main/iw_00.iwd", @"localization.txt"])
-                  for (NSString *n in names) {
-                      if ([n containsString:@"__MACOSX"] || ![n.lowercaseString hasSuffix:mark]) continue;
-                      NSString *p = [n substringToIndex:n.length - mark.length];
-                      if (!p.length || [p hasSuffix:@"/"]) return p;
-                  }
-              // an update may hold only some files: take whatever sits above main/ or zone/
-              for (NSString *n in names) {
-                  if ([n containsString:@"__MACOSX"]) continue;
-                  NSString *s = [@"/" stringByAppendingString:n];
-                  for (NSString *mark in @[@"/main/", @"/zone/"]) {
-                      NSRange r = [s rangeOfString:mark options:NSCaseInsensitiveSearch];
-                      if (r.location != NSNotFound) return [n substringToIndex:r.location];
-                  }
+          // where a file belongs, judged by its folders and name; nil for anything the game does not need
+          static NSString *KXPlace(NSString *name) {
+              NSMutableArray *parts = [[name componentsSeparatedByString:@"/"] mutableCopy];
+              NSString *file = [parts.lastObject lowercaseString];
+              if (!file.length || [file hasPrefix:@"."] || [parts containsObject:@".."]) return nil;
+              [parts removeObject:@""];
+              NSArray *low = [[parts componentsJoinedByString:@"/"].lowercaseString componentsSeparatedByString:@"/"];
+              for (NSString *junk in @[@"__macosx", @"mods", @"usermaps", @"players", @"miles", @"redist", @"docs"])
+                  if ([low containsObject:junk]) return nil;
+              for (NSUInteger i = 0; i + 1 < parts.count; i++) {
+                  if (![low[i] isEqualToString:@"main"] && ![low[i] isEqualToString:@"zone"]) continue;
+                  NSMutableArray *r = [[parts subarrayWithRange:NSMakeRange(i, parts.count - i)] mutableCopy];
+                  r[0] = low[i];
+                  if ([file hasSuffix:@".iwd"] || [file hasSuffix:@".ff"]) r[r.count - 1] = file;
+                  return [r componentsJoinedByString:@"/"];
+              }
+              // loose files without the main/zone folders
+              if ([file isEqualToString:@"localization.txt"]) return file;
+              if ([file hasSuffix:@".iwd"]) return [@"main" stringByAppendingPathComponent:file];
+              if ([file hasSuffix:@".bik"]) return [@"main/video" stringByAppendingPathComponent:file];
+              if ([file hasSuffix:@".ff"]) {
+                  NSString *parent = parts.count > 1 ? low[parts.count - 2] : @"";
+                  BOOL lang = [@[@"english", @"russian", @"french", @"german", @"italian", @"spanish", @"polish"] containsObject:parent];
+                  return [NSString stringWithFormat:@"zone/%@/%@", lang ? parent : KXLanguage(), file];
               }
               return nil;
           }
@@ -172,30 +175,35 @@ jobs:
               for (NSString *p in en) if ([en.fileAttributes.fileType isEqualToString:NSFileTypeRegular]) [names addObject:p];
               return names;
           }
-          // the ZIP or folder the person put into the game's folder, or nil
+          // what to install, or nil. A complete game is left alone unless a new ZIP was put in.
           static NSString *KXPending(void) {
               NSFileManager *fm = NSFileManager.defaultManager;
               NSString *d = KXDocs();
-              for (NSString *n in [fm contentsOfDirectoryAtPath:d error:nil]) {
+              NSArray *items = [fm contentsOfDirectoryAtPath:d error:nil];
+              for (NSString *n in items)
+                  if ([n.lowercaseString hasSuffix:@".zip"]) return [d stringByAppendingPathComponent:n];
+              if (KXReady()) return nil;
+              for (NSString *n in items) {
                   NSString *p = [d stringByAppendingPathComponent:n], *low = n.lowercaseString;
-                  if ([low hasSuffix:@".installed"]) continue;
                   BOOL dir = NO;
                   [fm fileExistsAtPath:p isDirectory:&dir];
-                  if (!dir) {
-                      if ([low hasSuffix:@".zip"]) return p;
+                  if (!dir) { // loose game files go straight to their place
+                      NSString *to = KXPlace(n);
+                      if (!to || [to isEqualToString:n]) continue;
+                      NSString *dest = [d stringByAppendingPathComponent:to];
+                      [fm createDirectoryAtPath:dest.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+                      if (![fm fileExistsAtPath:dest]) [fm moveItemAtPath:p toPath:dest error:nil];
                       continue;
                   }
-                  if ([@[@"main", @"zone"] containsObject:n] || [@[@"players", @"diagnostics", @"inbox"] containsObject:low]) continue;
+                  if ([@[@"main", @"zone"] containsObject:n] || [@[@"players", @"diagnostics"] containsObject:low]
+                      || [low hasSuffix:@".installed"]) continue;
                   if ([low isEqualToString:@"main"] || [low isEqualToString:@"zone"]) { // "Main" -> "main"
                       NSString *right = [d stringByAppendingPathComponent:low];
                       if (![fm fileExistsAtPath:right]) [fm moveItemAtPath:p toPath:right error:nil];
                       continue;
                   }
-                  NSArray *files = KXFilesIn(p);
-                  for (NSString *f in files) {
-                      NSString *s = [@"/" stringByAppendingString:f.lowercaseString];
-                      if ([s containsString:@"/main/"] || [s containsString:@"/zone/"] || [s hasSuffix:@"/localization.txt"]) return p;
-                  }
+                  for (NSString *f in KXFilesIn(p))
+                      if (KXPlace([n stringByAppendingPathComponent:f])) return p;
               }
               return nil;
           }
@@ -374,22 +382,22 @@ jobs:
               for (size_t i = 0; i < n; i++)
                   [names addObject:[NSString stringWithUTF8String:e[i].name] ?:
                       [NSString stringWithCString:e[i].name encoding:NSISOLatin1StringEncoding] ?: @""];
-              NSString *prefix = KXPrefix(names), *error = nil;
-              if (!prefix) error = L(@"В архиве нет папок main или zone.", @"No main or zone folder in the archive.");
+              NSString *error = nil;
               uint64_t need = 0;
               for (size_t i = 0; !error && i < n; i++) {
-                  NSString *rel = KXTarget(names[i], prefix);
+                  NSString *rel = [names[i] hasSuffix:@"/"] ? nil : KXPlace(names[i]);
                   if (!rel) continue;
                   _total += e[i].usize;
                   uint64_t old = [NSFileManager.defaultManager attributesOfItemAtPath:
                       [KXDocs() stringByAppendingPathComponent:rel] error:nil].fileSize;
                   if (e[i].usize > old) need += e[i].usize - old;
               }
+              if (!_total) error = L(@"В архиве нет файлов игры.", @"No game files in the archive.");
               if (!error) error = [self spaceFor:need];
               if (!error) [self mark:YES];
               for (size_t i = 0; !error && i < n; i++) {
                   @autoreleasepool {
-                      NSString *rel = KXTarget(names[i], prefix);
+                      NSString *rel = [names[i] hasSuffix:@"/"] ? nil : KXPlace(names[i]);
                       if (!rel) continue;
                       NSString *dest = [KXDocs() stringByAppendingPathComponent:rel];
                       [NSFileManager.defaultManager createDirectoryAtPath:dest.stringByDeletingLastPathComponent
@@ -411,11 +419,9 @@ jobs:
           - (NSString *)moveFolder:(NSString *)root {
               NSFileManager *fm = NSFileManager.defaultManager;
               NSArray *names = KXFilesIn(root);
-              NSString *prefix = KXPrefix(names);
-              if (!prefix) return L(@"В папке нет main или zone.", @"No main or zone in the folder.");
               NSMutableArray *todo = [NSMutableArray new];
               for (NSString *p in names) {
-                  NSString *rel = KXTarget(p, prefix);
+                  NSString *rel = KXPlace([root.lastPathComponent stringByAppendingPathComponent:p]);
                   if (!rel) continue;
                   NSString *src = [root stringByAppendingPathComponent:p];
                   uint64_t size = [fm attributesOfItemAtPath:src error:nil].fileSize;
@@ -423,6 +429,9 @@ jobs:
               }
               if (!todo.count) return L(@"В папке нет файлов игры.", @"No game files in the folder.");
               [self mark:YES];
+              [todo sortUsingComparator:^NSComparisonResult(NSArray *x, NSArray *z) { // localization.txt first
+                  return [@([z[1] isEqualToString:@"localization.txt"]) compare:@([x[1] isEqualToString:@"localization.txt"])];
+              }];
               for (NSArray *t in todo) {
                   if (_cancel) return L(@"Отменено.", @"Cancelled.");
                   NSString *dest = [KXDocs() stringByAppendingPathComponent:t[1]];
