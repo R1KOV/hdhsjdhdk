@@ -1,0 +1,415 @@
+name: kxfiles
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/files.yml']
+jobs:
+  dylib:
+    runs-on: macos-15-intel
+    steps:
+      - name: write source
+        run: |
+          cat > KXFiles.m <<'KXEOF'
+          // KXFiles by rvkqq: checks the game data before the engine loads, installs it from a zip or a folder
+          #import <UIKit/UIKit.h>
+          #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+          #import <dlfcn.h>
+          #import <QuartzCore/QuartzCore.h>
+          // minimal zip + zip64 reader (stored and deflate), streaming, CRC checked
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <string.h>
+          #include <stdint.h>
+          #include <unistd.h>
+          #include <zlib.h>
+          typedef struct { char *name; uint64_t csize, usize, offset; uint32_t crc; uint16_t method, flags; } KXEntry;
+          typedef int (*KXTick)(void *ctx, uint64_t bytes);
+          static uint64_t kxn(const unsigned char *p, int n) { uint64_t v = 0; while (n--) v = v << 8 | p[n]; return v; }
+          static int kxread(FILE *f, uint64_t at, void *buf, size_t n) {
+              return !fseeko(f, (off_t)at, SEEK_SET) && fread(buf, 1, n, f) == n;
+          }
+          static KXEntry *kxz_list(FILE *f, size_t *count) {
+              fseeko(f, 0, SEEK_END); uint64_t size = (uint64_t)ftello(f);
+              size_t tail = size < 65557 ? (size_t)size : 65557;
+              unsigned char *t = malloc(tail); long i;
+              if (tail < 22 || !kxread(f, size - tail, t, tail)) { free(t); return NULL; }
+              for (i = (long)tail - 22; i >= 0 && kxn(t + i, 4) != 0x06054b50; i--) ;
+              if (i < 0) { free(t); return NULL; }
+              uint64_t n = kxn(t + i + 10, 2), cdsize = kxn(t + i + 12, 4), cd = kxn(t + i + 16, 4), eocd = size - tail + i;
+              free(t);
+              unsigned char loc[20], z[56];
+              if (eocd >= 20 && kxread(f, eocd - 20, loc, 20) && kxn(loc, 4) == 0x07064b50) {
+                  if (!kxread(f, kxn(loc + 8, 8), z, 56) || kxn(z, 4) != 0x06064b50) return NULL;
+                  n = kxn(z + 32, 8); cdsize = kxn(z + 40, 8); cd = kxn(z + 48, 8);
+              }
+              if (!n || n > 500000 || cdsize > 200u << 20 || cd + cdsize > size) return NULL;
+              unsigned char *c = malloc(cdsize), *p = c, *end = c + cdsize;
+              if (!kxread(f, cd, c, cdsize)) { free(c); return NULL; }
+              KXEntry *e = calloc(n, sizeof *e); uint64_t k = 0;
+   
+            for (; k < n && p + 46 <= end && kxn(p, 4) == 0x02014b50; k++) {
+                  KXEntry *x = &e[k];
+                  size_t nl = kxn(p + 28, 2), el = kxn(p + 30, 2), cl = kxn(p + 32, 2);
+                  if (p + 46 + nl + el + cl > end) break;
+                  x->flags = kxn(p + 8, 2); x->method = kxn(p + 10, 2); x->crc = kxn(p + 16, 4);
+                  x->csize = kxn(p + 20, 4); x->usize = kxn(p + 24, 4); x->offset = kxn(p + 42, 4);
+                  x->name = strndup((char *)p + 46, nl);
+                  for (unsigned char *q = p + 46 + nl, *qe = q + el; q + 4 <= qe; q += 4 + kxn(q + 2, 2)) {
+                      if (kxn(q, 2) != 1) continue;
+                      unsigned char *v = q + 4;
+                      if (x->usize == 0xffffffffu) { x->usize = kxn(v, 8); v += 8; }
+                      if (x->csize == 0xffffffffu) { x->csize = kxn(v, 8); v += 8; }
+                      if (x->offset == 0xffffffffu) x->offset = kxn(v, 8);
+                  }
+                  p += 46 + nl + el + cl;
+              }
+              free(c);
+              if (k != n) return NULL;
+              *count = (size_t)n; return e;
+          }
+          // 0 ok, 1 bad archive, 2 cannot write (no space), 3 unsupported or password, 4 cancelled
+          static int kxz_extract(FILE *f, const KXEntry *e, const char *dest, KXTick tick, void *ctx) {
+              unsigned char h[30];
+              if ((e->flags & 1) || (e->method != 0 && e->method != 8)) return 3;
+              if (!kxread(f, e->offset, h, 30) || kxn(h, 4) != 0x04034b50) return 1;
+              if (fseeko(f, (off_t)(e->offset + 30 + kxn(h + 26, 2) + kxn(h + 28, 2)), SEEK_SET)) return 1;
+              char part[2048]; snprintf(part, sizeof part, "%s.part", dest);
+              FILE *o = fopen(part, "wb"); if (!o) return 2;
+              enum { B = 1 << 20 }; unsigned char *in = malloc(B), *out = malloc(B);
+              uint64_t left = e->csize, done = 0; uLong crc = crc32(0, NULL, 0); int err = 0, zr = Z_OK;
+              z_stream s = {0};
+              if (e->method == 8 && inflateInit2(&s, -MAX_WBITS) != Z_OK) err = 1;
+              while (!err && (left || (e->method == 8 && zr != Z_STREAM_END))) {
+                  size_t n = left < B ? (size_t)left : B;
+                  if (!n || fread(in, 1, n, f) != n) { err = 1; break; }
+                  left -= n; s.next_in = in; s.avail_in = (uInt)n;
+                  do {
+                      size_t got = n; unsigned char *src = in;
+                      if (e->method == 8) {
+                          s.next_out = out; s.avail_out = B;
+                          zr = inflate(&s, Z_NO_FLUSH);
+                          if (zr != Z_OK && zr != Z_STREAM_END && zr != Z_BUF_ERROR) { err = 1; break; }
+                          got = B - s.avail_out; src = out;
+                      }
+                      if (got && fwrite(src, 1, got, o) != got) { err = 2; break; }
+                      crc = crc32(crc, src, (uInt)got); done += got;
+                      if (tick && tick(ctx, got)) err = 4;
+                  } while (!err && e->method == 8 && zr != Z_STREAM_END && (s.avail_in || !s.avail_out));
+              }
+              if (e->method == 8) inflateEnd(&s);
+              if (fclose(o) && !err) err = 2;
+              free(in); free(out);
+              if (!err && (done != e->usize || (uint32_t)crc != e->crc)) err = 1;
+              if (!err && rename(part, dest)) err = 2;
+              if (err) unlink(part);
+              return err;
+          }
+
+          extern int *_NSGetArgc(void);
+          extern char ***_NSGetArgv(void);
+
+          static NSString *L(NSString *ru, NSString *en) {
+              return [NSLocale.preferredLanguages.firstObject hasPrefix:@"ru"] ||
+                     [NSLocale.preferredLanguages.firstObject hasPrefix:@"be"] ? ru : en;
+          }
+          static NSString *KXDocs(void) { return [NSHomeDirectory() stringByAppendingPathComponent:@"Documents"]; }
+          static NSString *KXSize(uint64_t b) { return [NSByteCountFormatter stringFromByteCount:(long long)b countStyle:NSByteCountFormatterCountStyleFile]; }
+
+          // what the engine needs; returns @[title, @YES/@NO]
+          static NSArray *KXChecks(void) {
+              NSFileManager *fm = NSFileManager.defaultManager;
+              NSString *d = KXDocs(), *zone = [d stringByAppendingPathComponent:@"zone"];
+              BOOL iwd = [fm fileExistsAtPath:[d stringByAppendingPathComponent:@"main/iw_00.iwd"]];
+              BOOL loc = [fm fileExistsAtPath:[d stringByAppendingPathComponent:@"localization.txt"]];
+              BOOL ff = NO;
+              for (NSString *lang in [fm contentsOfDirectoryAtPath:zone error:nil]) {
+                  NSString *z = [zone stringByAppendingPathComponent:lang];
+                  ff |= [fm fileExistsAtPath:[z stringByAppendingPathComponent:@"common.ff"]] &&
+                        [fm fileExistsAtPath:[z stringByAppendingPathComponent:@"code_post_gfx.ff"]];
+              }
+              // an install that was cut off leaves this mark
+              BOOL whole = ![fm fileExistsAtPath:[d stringByAppendingPathComponent:@".kx-installing"]];
+              return @[@[@"main/iw_00.iwd", @(iwd)], @[@"zone/…/common.ff", @(ff)], @[@"localization.txt", @(loc)],
+                       @[L(@"Установка завершена", @"Install finished"), @(whole)]];
+          }
+          static BOOL KXReady(void) {
+              for (NSArray *c in KXChecks()) if (![c[1] boolValue]) return NO;
+              return YES;
+          }
+
+          // "Some Folder/Main/iw_00.iwd" -> "main/iw_00.iwd"; nil for anything the game does not need
+          static NSString *KXTarget(NSString *name, NSString *prefix) {
+              if (![name hasPrefix:prefix] || [name hasSuffix:@"/"]) return nil;
+              NSMutableArray *parts = [[[name substringFromIndex:prefix.length] componentsSeparatedByString:@"/"] mutableCopy];
+              if ([parts containsObject:@".."] || [parts containsObject:@""] || [parts.lastObject hasPrefix:@"._"]) return nil;
+              NSString *top = [parts.firstObject lowercaseString]; // iOS names are case sensitive
+              BOOL file = parts.count == 1 && [top isEqualToString:@"localization.txt"];
+              if (!file && !(parts.count > 1 && ([top isEqualToString:@"main"] || [top isEqualToString:@"zone"]))) return nil;
+              parts[0] = top;
+              NSString *low = [parts.lastObject lowercaseString];
+              if ([low hasSuffix:@".iwd"] || [low hasSuffix:@".ff"]) parts[parts.count - 1] = low;
+              return [parts componentsJoinedByString:@"/"];
+          }
+          static NSString *KXPrefix(NSArray<NSString *> *names) {
+              for (NSString *mark in @[@"main/iw_00.iwd", @"localization.txt"])
+                  for (NSString *n in names) {
+                      if ([n containsString:@"__MACOSX"] || ![n.lowercaseString hasSuffix:mark]) continue;
+                      NSString *p = [n substringToIndex:n.length - mark.length];
+                      if (!p.length || [p hasSuffix:@"/"]) return p;
+                  }
+              return nil;
+          }
+
+          @interface KXInstaller : UIViewController <UIDocumentPickerDelegate>
+          @end
+          @implementation KXInstaller {
+              UILabel *_list, *_status; UIProgressView *_bar; UIStackView *_buttons;
+              uint64_t _done, _total; CFTimeInterval _shown; BOOL _cancel, _busy;
+          }
+          - (UILabel *)label:(CGFloat)size color:(UIColor *)c {
+              UILabel *l = [UILabel new];
+              l.font = [UIFont systemFontOfSize:size weight:UIFontWeightLight];
+              l.textColor = c; l.numberOfLines = 0; l.textAlignment = NSTextAlignmentCenter;
+              l.adjustsFontSizeToFitWidth = YES;
+              return l;
+          }
+          - (UIButton *)button:(NSString *)t icon:(NSString *)icon action:(SEL)a {
+              UIButtonConfiguration *c = [UIButtonConfiguration filledButtonConfiguration];
+              c.title = t; c.image = [UIImage systemImageNamed:icon]; c.imagePadding = 8;
+              c.baseBackgroundColor = [UIColor colorWithWhite:.2 alpha:1];
+              c.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+              UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:nil];
+              [b addTarget:self action:a forControlEvents:UIControlEventTouchUpInside];
+              return b;
+          }
+          - (void)viewDidLoad {
+              [super viewDidLoad];
+              self.view.backgroundColor = UIColor.blackColor;
+              UILabel *title = [self label:24 color:UIColor.whiteColor];
+              title.text = L(@"CoD4 · файлы игры", @"CoD4 · game files");
+              UILabel *hint = [self label:13 color:UIColor.grayColor];
+              hint.text = L(@"Выбери ZIP (не RAR) или папку, где лежат main, zone и localization.txt из своей копии игры. Нужно один раз.",
+                            @"Pick a ZIP (not RAR) or a folder with main, zone and localization.txt from your copy of the game. Only once.");
+              _list = [self label:14 color:UIColor.lightGrayColor];
+              _status = [self label:14 color:UIColor.whiteColor];
+              _bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+              _bar.hidden = YES;
+              _buttons = [[UIStackView alloc] init];
+              _buttons.spacing = 10; _buttons.distribution = UIStackViewDistributionFillEqually;
+              UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:@[title, hint, _list, _status, _bar, [UIView new], _buttons]];
+              s.axis = UILayoutConstraintAxisVertical; s.spacing = 8;
+              s.translatesAutoresizingMaskIntoConstraints = NO;
+              [self.view addSubview:s];
+              UILayoutGuide *g = self.view.safeAreaLayoutGuide;
+              [NSLayoutConstraint activateConstraints:@[
+                  [s.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
+                  [s.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
+                  [s.topAnchor constraintEqualToAnchor:g.topAnchor constant:12],
+                  [s.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-12]]];
+              [self refresh];
+          }
+          - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
+          - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
+
+          - (void)setButtons:(NSArray *)b {
+              for (UIView *v in _buttons.arrangedSubviews.copy) [v removeFromSuperview];
+              for (UIView *v in b) [_buttons addArrangedSubview:v];
+          }
+          - (void)refresh {
+              NSMutableString *t = [NSMutableString new];
+              for (NSArray *c in KXChecks()) [t appendFormat:@"%@ %@\n", [c[1] boolValue] ? @"✅" : @"❌", c[0]];
+              _list.text = t;
+              if (KXReady()) {
+                  _status.text = L(@"Всё на месте. Закрой и открой игру заново.", @"All set. Close and reopen the game.");
+                  [self setButtons:@[[self button:L(@"Закрыть игру", @"Close game") icon:@"checkmark.circle" action:@selector(quit)]]];
+              } else {
+                  [self setButtons:@[[self button:L(@"Выбрать архив .zip", @"Choose .zip") icon:@"doc.zipper" action:@selector(pickZip)],
+                                     [self button:L(@"Выбрать папку", @"Choose folder") icon:@"folder" action:@selector(pickFolder)],
+                                     [self button:L(@"Проверить", @"Check again") icon:@"arrow.clockwise" action:@selector(refresh)]]];
+              }
+          }
+          - (void)quit { exit(0); }
+          - (void)cancel { _cancel = YES; }
+          - (void)pick:(UTType *)type {
+              UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[type] asCopy:NO];
+              p.delegate = self; // picking grants access to exactly this item, no extra permission exists
+              [self presentViewController:p animated:YES completion:nil];
+          }
+          - (void)pickZip { [self pick:UTTypeZIP]; }
+          - (void)pickFolder { [self pick:UTTypeFolder]; }
+
+          - (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+              NSURL *url = urls.firstObject;
+              if (!url || _busy) return;
+              _busy = YES; _cancel = NO; _done = _total = 0;
+              BOOL scoped = [url startAccessingSecurityScopedResource];
+              _bar.hidden = NO; _bar.progress = 0;
+              _status.text = L(@"Открываю… (из iCloud сначала скачается)", @"Opening… (iCloud files download first)");
+              [self setButtons:@[[self button:L(@"Отмена", @"Cancel") icon:@"xmark" action:@selector(cancel)]]];
+              UIApplication.sharedApplication.idleTimerDisabled = YES;
+              dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                  __block NSString *error = nil;
+                  NSError *ce = nil;
+                  [[NSFileCoordinator new] coordinateReadingItemAtURL:url options:0 error:&ce byAccessor:^(NSURL *real) {
+                      NSNumber *dir = nil;
+                      [real getResourceValue:&dir forKey:NSURLIsDirectoryKey error:nil];
+                      error = dir.boolValue ? [self copyFolder:real] : [self unzip:real];
+                  }];
+                  if (ce) error = ce.localizedDescription;
+                  dispatch_async(dispatch_get_main_queue(), ^{
+                      if (scoped) [url stopAccessingSecurityScopedResource];
+                      UIApplication.sharedApplication.idleTimerDisabled = NO;
+                      self->_busy = NO; self->_bar.hidden = YES;
+                      [self refresh];
+                      if (error) self->_status.text = error;
+                      else if (!KXReady()) self->_status.text = L(@"Распаковано, но чего-то не хватает: смотри ❌.", @"Done, but something is missing: see ❌.");
+                  });
+              });
+          }
+          // returns non-zero to stop
+          - (int)progress:(uint64_t)bytes {
+              _done += bytes;
+              CFTimeInterval now = CACurrentMediaTime();
+              if (now - _shown > .2) {
+                  _shown = now;
+                  uint64_t done = _done, total = MAX(_total, 1);
+                  dispatch_async(dispatch_get_main_queue(), ^{
+                      if (!self->_busy) return;
+                      self->_bar.progress = (float)done / total;
+                      self->_status.text = [NSString stringWithFormat:@"%d%%  ·  %@ / %@\n%@", (int)(done * 100 / total),
+                          KXSize(done), KXSize(total), L(@"Не сворачивай игру", @"Keep the app open")];
+                  });
+              }
+              return _cancel;
+          }
+          static int KXTickC(void *ctx, uint64_t bytes) { return [(__bridge KXInstaller *)ctx progress:bytes]; }
+
+          - (NSString *)spaceFor:(uint64_t)need {
+              NSDictionary *v = [[NSURL fileURLWithPath:KXDocs()] resourceValuesForKeys:@[NSURLVolumeAvailableCapacityForImportantUsageKey] error:nil];
+              uint64_t have = [v[NSURLVolumeAvailableCapacityForImportantUsageKey] unsignedLongLongValue];
+              if (!have || have > need + (200u << 20)) return nil;
+              return [NSString stringWithFormat:L(@"Мало места: нужно %@, свободно %@.", @"Not enough space: need %@, free %@."), KXSize(need), KXSize(have)];
+          }
+          - (void)mark:(BOOL)on {
+              NSString *m = [KXDocs() stringByAppendingPathComponent:@".kx-installing"];
+              if (on) [NSFileManager.defaultManager createFileAtPath:m contents:nil attributes:nil];
+              else [NSFileManager.defaultManager removeItemAtPath:m error:nil];
+          }
+          // a file already installed with the right size is kept, so a stopped install resumes
+          - (BOOL)have:(NSString *)dest size:(uint64_t)size {
+              NSDictionary *a = [NSFileManager.defaultManager attributesOfItemAtPath:dest error:nil];
+              return a && a.fileSize == size;
+          }
+          - (NSString *)unzip:(NSURL *)url {
+              FILE *f = fopen(url.fileSystemRepresentation, "rb");
+              if (!f) return L(@"Не открывается файл.", @"Cannot open the file.");
+              size_t n = 0;
+              KXEntry *e = kxz_list(f, &n);
+              if (!e) { fclose(f); return L(@"Это не ZIP или архив повреждён.", @"Not a ZIP, or it is damaged."); }
+              NSMutableArray *names = [NSMutableArray new];
+              for (size_t i = 0; i < n; i++)
+                  [names addObject:[NSString stringWithUTF8String:e[i].name] ?:
+                      [NSString stringWithCString:e[i].name encoding:NSISOLatin1StringEncoding] ?: @""];
+              NSString *prefix = KXPrefix(names), *error = nil;
+              if (!prefix) error = L(@"В архиве нет main/iw_00.iwd.", @"No main/iw_00.iwd in the archive.");
+              for (size_t i = 0; !error && i < n; i++) if (KXTarget(names[i], prefix)) _total += e[i].usize;
+              if (!error) error = [self spaceFor:_total];
+              if (!error) [self mark:YES];
+              for (size_t i = 0; !error && i < n; i++) {
+                  @autoreleasepool {
+                      NSString *rel = KXTarget(names[i], prefix);
+                      if (!rel) continue;
+                      NSString *dest = [KXDocs() stringByAppendingPathComponent:rel];
+                      [NSFileManager.defaultManager createDirectoryAtPath:dest.stringByDeletingLastPathComponent
+                          withIntermediateDirectories:YES attributes:nil error:nil];
+                      if ([self have:dest size:e[i].usize]) { [self progress:e[i].usize]; continue; }
+                      int r = kxz_extract(f, &e[i], dest.fileSystemRepresentation, KXTickC, (__bridge void *)self);
+                      if (r == 1) error = [NSString stringWithFormat:L(@"Архив повреждён: %@", @"Damaged archive: %@"), rel];
+                      if (r == 2) error = L(@"Не записать файл. Проверь свободное место.", @"Cannot write. Check free space.");
+                      if (r == 3) error = L(@"Архив с паролем или редким сжатием. Запакуй обычным ZIP.", @"Password or unusual compression. Use a plain ZIP.");
+                      if (r == 4) error = L(@"Отменено. Выбери тот же архив, чтобы продолжить.", @"Cancelled. Pick the same file to resume.");
+                  }
+              }
+              if (!error) [self mark:NO];
+              for (size_t i = 0; i < n; i++) free(e[i].name);
+              free(e); fclose(f);
+              return error;
+          }
+          - (NSString *)copyFolder:(NSURL *)root {
+              NSFileManager *fm = NSFileManager.defaultManager;
+              NSMutableArray *names = [NSMutableArray new];
+              NSDirectoryEnumerator *en = [fm enumeratorAtPath:root.path];
+              for (NSString *p in en) if ([en.fileAttributes.fileType isEqualToString:NSFileTypeRegular]) [names addObject:p];
+              NSString *prefix = KXPrefix(names);
+              if (!prefix) return L(@"В папке нет main/iw_00.iwd.", @"No main/iw_00.iwd in the folder.");
+              NSMutableArray *todo = [NSMutableArray new];
+              for (NSString *p in names) {
+                  NSString *rel = KXTarget(p, prefix);
+                  if (!rel) continue;
+                  NSString *src = [root.path stringByAppendingPathComponent:p];
+                  uint64_t size = [fm attributesOfItemAtPath:src error:nil].fileSize;
+                  _total += size; [todo addObject:@[src, rel, @(size)]];
+              }
+              NSString *space = [self spaceFor:_total];
+              if (space) return space;
+              [self mark:YES];
+              for (NSArray *t in todo) {
+                  if (_cancel) return L(@"Отменено.", @"Cancelled.");
+                  NSString *dest = [KXDocs() stringByAppendingPathComponent:t[1]];
+                  uint64_t size = [t[2] unsignedLongLongValue];
+                  if (![self have:dest size:size]) {
+                      NSError *err = nil;
+                      [fm createDirectoryAtPath:dest.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+                      [fm removeItemAtPath:dest error:nil];
+                      if (![fm copyItemAtPath:t[0] toPath:dest error:&err]) return err.localizedDescription;
+                  }
+                  [self progress:size];
+              }
+              [self mark:NO];
+              return nil;
+          }
+          @end
+
+          @interface KXScene : UIResponder <UIWindowSceneDelegate>
+          @property (strong, nonatomic) UIWindow *window;
+          @end
+          @implementation KXScene
+          - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)s options:(UISceneConnectionOptions *)o {
+              self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+              self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+              self.window.rootViewController = [KXInstaller new];
+              [self.window makeKeyAndVisible];
+          }
+          @end
+          @interface KXApp : UIResponder <UIApplicationDelegate>
+          @end
+          @implementation KXApp
+          - (UISceneConfiguration *)application:(UIApplication *)a configurationForConnectingSceneSession:(UISceneSession *)s
+                                        options:(UISceneConnectionOptions *)o {
+              UISceneConfiguration *c = [[UISceneConfiguration alloc] initWithName:nil sessionRole:s.role];
+              c.delegateClass = KXScene.class; // instead of the engine's scene from Info.plist
+              return c;
+          }
+          @end
+
+          // The launcher opens the engine with dlopen. Without game files, show the installer instead.
+          static void *KXOpen(const char *path, int mode) {
+              if (path && strstr(path, "libkisakcod_") && NSThread.isMainThread && !KXReady()) {
+                  @autoreleasepool { UIApplicationMain(*_NSGetArgc(), *_NSGetArgv(), nil, NSStringFromClass(KXApp.class)); }
+              }
+              return dlopen(path, mode);
+          }
+          __attribute__((used, section("__DATA,__interpose"))) static struct { const void *ours, *theirs; } kxInterpose[] = {
+              {(const void *)KXOpen, (const void *)dlopen}};
+          KXEOF
+      - run: >
+          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0
+          -dynamiclib -fobjc-arc -O2
+          -install_name @executable_path/Frameworks/KXFiles.dylib
+          -framework UIKit -framework Foundation -framework UniformTypeIdentifiers
+          -framework QuartzCore -framework CoreGraphics -lz
+          KXFiles.m -o KXFiles.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KXFiles
+          path: KXFiles.dylib
