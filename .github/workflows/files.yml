@@ -46,8 +46,7 @@ jobs:
               unsigned char *c = malloc(cdsize), *p = c, *end = c + cdsize;
               if (!kxread(f, cd, c, cdsize)) { free(c); return NULL; }
               KXEntry *e = calloc(n, sizeof *e); uint64_t k = 0;
-   
-            for (; k < n && p + 46 <= end && kxn(p, 4) == 0x02014b50; k++) {
+              for (; k < n && p + 46 <= end && kxn(p, 4) == 0x02014b50; k++) {
                   KXEntry *x = &e[k];
                   size_t nl = kxn(p + 28, 2), el = kxn(p + 30, 2), cl = kxn(p + 32, 2);
                   if (p + 46 + nl + el + cl > end) break;
@@ -161,10 +160,12 @@ jobs:
           }
 
           @interface KXInstaller : UIViewController <UIDocumentPickerDelegate>
+          - (void)install:(NSURL *)url;
           @end
           @implementation KXInstaller {
               UILabel *_list, *_status; UIProgressView *_bar; UIStackView *_buttons;
               uint64_t _done, _total; CFTimeInterval _shown; BOOL _cancel, _busy;
+              NSMutableSet *_tried;
           }
           - (UILabel *)label:(CGFloat)size color:(UIColor *)c {
               UILabel *l = [UILabel new];
@@ -190,6 +191,8 @@ jobs:
               UILabel *hint = [self label:13 color:UIColor.grayColor];
               hint.text = L(@"Выбери ZIP (не RAR) или папку, где лежат main, zone и localization.txt из своей копии игры. Нужно один раз.",
                             @"Pick a ZIP (not RAR) or a folder with main, zone and localization.txt from your copy of the game. Only once.");
+              hint.text = [hint.text stringByAppendingString:L(@"\nЕсли выбор не работает: в «Файлах» положи ZIP в папку «На iPhone → CoD4 MW» (или «Поделиться» → CoD4 MW) и вернись сюда.",
+                  @"\nIf picking fails: put the ZIP into On My iPhone → CoD4 MW in Files (or Share → CoD4 MW) and come back.")];
               _list = [self label:14 color:UIColor.lightGrayColor];
               _status = [self label:14 color:UIColor.whiteColor];
               _bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
@@ -206,7 +209,26 @@ jobs:
                   [s.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
                   [s.topAnchor constraintEqualToAnchor:g.topAnchor constant:12],
                   [s.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-12]]];
+              _tried = [NSMutableSet new];
+              [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(scan)
+                  name:UIApplicationDidBecomeActiveNotification object:nil];
               [self refresh];
+          }
+          - (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [self scan]; }
+          // a ZIP put into the game's folder (Files app or Share) starts installing by itself
+          - (void)scan {
+              if (_busy || !_tried || KXReady() || self.presentedViewController) return;
+              NSFileManager *fm = NSFileManager.defaultManager;
+              for (NSString *dir in @[KXDocs(), [KXDocs() stringByAppendingPathComponent:@"Inbox"]])
+                  for (NSString *n in [fm contentsOfDirectoryAtPath:dir error:nil]) {
+                      if (![n.pathExtension.lowercaseString isEqualToString:@"zip"]) continue;
+                      NSString *p = [dir stringByAppendingPathComponent:n];
+                      NSString *key = [NSString stringWithFormat:@"%@ %llu", p, [fm attributesOfItemAtPath:p error:nil].fileSize];
+                      if ([_tried containsObject:key]) continue; // try again only if it changed
+                      [_tried addObject:key];
+                      [self install:[NSURL fileURLWithPath:p]];
+                      return;
+                  }
           }
           - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
           - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
@@ -225,22 +247,26 @@ jobs:
               } else {
                   [self setButtons:@[[self button:L(@"Выбрать архив .zip", @"Choose .zip") icon:@"doc.zipper" action:@selector(pickZip)],
                                      [self button:L(@"Выбрать папку", @"Choose folder") icon:@"folder" action:@selector(pickFolder)],
-                                     [self button:L(@"Проверить", @"Check again") icon:@"arrow.clockwise" action:@selector(refresh)]]];
+                                     [self button:L(@"Проверить", @"Check again") icon:@"arrow.clockwise" action:@selector(again)]]];
               }
           }
           - (void)quit { exit(0); }
+          - (void)again { [_tried removeAllObjects]; [self refresh]; [self scan]; }
           - (void)cancel { _cancel = YES; }
           - (void)pick:(UTType *)type {
-              UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[type] asCopy:NO];
+              UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[type]
+                  asCopy:![type conformsToType:UTTypeFolder]]; // re-signed apps often cannot open files in place
               p.delegate = self; // picking grants access to exactly this item, no extra permission exists
               [self presentViewController:p animated:YES completion:nil];
           }
-          - (void)pickZip { [self pick:UTTypeZIP]; }
+          - (void)pickZip { [self pick:UTTypeItem]; } // nothing greyed out; the reader checks it
           - (void)pickFolder { [self pick:UTTypeFolder]; }
 
           - (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-              NSURL *url = urls.firstObject;
-              if (!url || _busy) return;
+              if (urls.firstObject) [self install:urls.firstObject];
+          }
+          - (void)install:(NSURL *)url {
+              if (_busy) return;
               _busy = YES; _cancel = NO; _done = _total = 0;
               BOOL scoped = [url startAccessingSecurityScopedResource];
               _bar.hidden = NO; _bar.progress = 0;
@@ -261,6 +287,9 @@ jobs:
                       UIApplication.sharedApplication.idleTimerDisabled = NO;
                       self->_busy = NO; self->_bar.hidden = YES;
                       [self refresh];
+                      // drop the system's own copies once the game is complete
+                      if (KXReady() && ([url.path containsString:@"/Inbox/"] || [url.path containsString:@"/tmp/"]))
+                          [NSFileManager.defaultManager removeItemAtURL:url error:nil];
                       if (error) self->_status.text = error;
                       else if (!KXReady()) self->_status.text = L(@"Распаковано, но чего-то не хватает: смотри ❌.", @"Done, but something is missing: see ❌.");
                   });
@@ -379,6 +408,13 @@ jobs:
               self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
               self.window.rootViewController = [KXInstaller new];
               [self.window makeKeyAndVisible];
+              [self scene:scene openURLContexts:o.URLContexts];
+          }
+          - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)set {
+              NSURL *url = set.anyObject.URL;
+              if (!url) return;
+              KXInstaller *v = (KXInstaller *)self.window.rootViewController;
+              dispatch_async(dispatch_get_main_queue(), ^{ [v loadViewIfNeeded]; [v install:url]; });
           }
           @end
           @interface KXApp : UIResponder <UIApplicationDelegate>
