@@ -12,7 +12,6 @@ jobs:
           cat > KXFiles.m <<'KXEOF'
           // KXFiles by rvkqq: checks the game data before the engine loads, installs it from a zip or a folder
           #import <UIKit/UIKit.h>
-          #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
           #import <dlfcn.h>
           #import <QuartzCore/QuartzCore.h>
           // minimal zip + zip64 reader (stored and deflate), streaming, CRC checked
@@ -156,16 +155,57 @@ jobs:
                       NSString *p = [n substringToIndex:n.length - mark.length];
                       if (!p.length || [p hasSuffix:@"/"]) return p;
                   }
+              // an update may hold only some files: take whatever sits above main/ or zone/
+              for (NSString *n in names) {
+                  if ([n containsString:@"__MACOSX"]) continue;
+                  NSString *s = [@"/" stringByAppendingString:n];
+                  for (NSString *mark in @[@"/main/", @"/zone/"]) {
+                      NSRange r = [s rangeOfString:mark options:NSCaseInsensitiveSearch];
+                      if (r.location != NSNotFound) return [n substringToIndex:r.location];
+                  }
+              }
+              return nil;
+          }
+          static NSArray<NSString *> *KXFilesIn(NSString *root) {
+              NSMutableArray *names = [NSMutableArray new];
+              NSDirectoryEnumerator *en = [NSFileManager.defaultManager enumeratorAtPath:root];
+              for (NSString *p in en) if ([en.fileAttributes.fileType isEqualToString:NSFileTypeRegular]) [names addObject:p];
+              return names;
+          }
+          // the ZIP or folder the person put into the game's folder, or nil
+          static NSString *KXPending(void) {
+              NSFileManager *fm = NSFileManager.defaultManager;
+              NSString *d = KXDocs();
+              for (NSString *n in [fm contentsOfDirectoryAtPath:d error:nil]) {
+                  NSString *p = [d stringByAppendingPathComponent:n], *low = n.lowercaseString;
+                  if ([low hasSuffix:@".installed"]) continue;
+                  BOOL dir = NO;
+                  [fm fileExistsAtPath:p isDirectory:&dir];
+                  if (!dir) {
+                      if ([low hasSuffix:@".zip"]) return p;
+                      continue;
+                  }
+                  if ([@[@"main", @"zone"] containsObject:n] || [@[@"players", @"diagnostics", @"inbox"] containsObject:low]) continue;
+                  if ([low isEqualToString:@"main"] || [low isEqualToString:@"zone"]) { // "Main" -> "main"
+                      NSString *right = [d stringByAppendingPathComponent:low];
+                      if (![fm fileExistsAtPath:right]) [fm moveItemAtPath:p toPath:right error:nil];
+                      continue;
+                  }
+                  NSArray *files = KXFilesIn(p);
+                  for (NSString *f in files) {
+                      NSString *s = [@"/" stringByAppendingString:f.lowercaseString];
+                      if ([s containsString:@"/main/"] || [s containsString:@"/zone/"] || [s hasSuffix:@"/localization.txt"]) return p;
+                  }
+              }
               return nil;
           }
 
-          @interface KXInstaller : UIViewController <UIDocumentPickerDelegate>
-          - (void)install:(NSURL *)url;
+          @interface KXInstaller : UIViewController
           @end
           @implementation KXInstaller {
               UILabel *_list, *_status; UIProgressView *_bar; UIStackView *_buttons;
-              uint64_t _done, _total; CFTimeInterval _shown; BOOL _cancel, _busy;
-              NSMutableSet *_tried;
+              uint64_t _done, _total; CFTimeInterval _shown; BOOL _cancel, _busy, _finished;
+              NSString *_failed;
           }
           - (UILabel *)label:(CGFloat)size color:(UIColor *)c {
               UILabel *l = [UILabel new];
@@ -187,14 +227,12 @@ jobs:
               [super viewDidLoad];
               self.view.backgroundColor = UIColor.blackColor;
               UILabel *title = [self label:24 color:UIColor.whiteColor];
-              title.text = L(@"CoD4 · файлы игры", @"CoD4 · game files");
-              UILabel *hint = [self label:13 color:UIColor.grayColor];
-              hint.text = L(@"Выбери ZIP (не RAR) или папку, где лежат main, zone и localization.txt из своей копии игры. Нужно один раз.",
-                            @"Pick a ZIP (not RAR) or a folder with main, zone and localization.txt from your copy of the game. Only once.");
-              hint.text = [hint.text stringByAppendingString:L(@"\nЕсли выбор не работает: в «Файлах» положи ZIP в папку «На iPhone → CoD4 MW» (или «Поделиться» → CoD4 MW) и вернись сюда.",
-                  @"\nIf picking fails: put the ZIP into On My iPhone → CoD4 MW in Files (or Share → CoD4 MW) and come back.")];
+              title.text = L(@"CoD4 · установка файлов игры", @"CoD4 · game files setup");
+              UILabel *hint = [self label:14 color:UIColor.grayColor];
+              hint.text = L(@"1. Упакуй main, zone и localization.txt из своей копии игры в ZIP (или возьми их папкой).\n2. «Файлы» → «На iPhone» → CoD4 MW: перемести или скопируй туда ZIP или папку.\n3. Вернись сюда: всё распакуется само.",
+                            @"1. Zip main, zone and localization.txt from your copy of the game (or keep them as a folder).\n2. Files → On My iPhone → CoD4 MW: move or copy the ZIP or folder there.\n3. Come back here: the rest is automatic.");
               _list = [self label:14 color:UIColor.lightGrayColor];
-              _status = [self label:14 color:UIColor.whiteColor];
+              _status = [self label:15 color:UIColor.whiteColor];
               _bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
               _bar.hidden = YES;
               _buttons = [[UIStackView alloc] init];
@@ -209,27 +247,11 @@ jobs:
                   [s.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
                   [s.topAnchor constraintEqualToAnchor:g.topAnchor constant:12],
                   [s.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-12]]];
-              _tried = [NSMutableSet new];
               [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(scan)
                   name:UIApplicationDidBecomeActiveNotification object:nil];
               [self refresh];
           }
           - (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [self scan]; }
-          // a ZIP put into the game's folder (Files app or Share) starts installing by itself
-          - (void)scan {
-              if (_busy || !_tried || KXReady() || self.presentedViewController) return;
-              NSFileManager *fm = NSFileManager.defaultManager;
-              for (NSString *dir in @[KXDocs(), [KXDocs() stringByAppendingPathComponent:@"Inbox"]])
-                  for (NSString *n in [fm contentsOfDirectoryAtPath:dir error:nil]) {
-                      if (![n.pathExtension.lowercaseString isEqualToString:@"zip"]) continue;
-                      NSString *p = [dir stringByAppendingPathComponent:n];
-                      NSString *key = [NSString stringWithFormat:@"%@ %llu", p, [fm attributesOfItemAtPath:p error:nil].fileSize];
-                      if ([_tried containsObject:key]) continue; // try again only if it changed
-                      [_tried addObject:key];
-                      [self install:[NSURL fileURLWithPath:p]];
-                      return;
-                  }
-          }
           - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
           - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 
@@ -239,63 +261,67 @@ jobs:
           }
           - (void)refresh {
               NSMutableString *t = [NSMutableString new];
-              for (NSArray *c in KXChecks()) [t appendFormat:@"%@ %@\n", [c[1] boolValue] ? @"✅" : @"❌", c[0]];
+              for (NSArray *c in KXChecks()) [t appendFormat:@"%@ %@   ", [c[1] boolValue] ? @"✅" : @"❌", c[0]];
               _list.text = t;
-              if (KXReady()) {
-                  _status.text = L(@"Всё на месте. Закрой и открой игру заново.", @"All set. Close and reopen the game.");
-                  [self setButtons:@[[self button:L(@"Закрыть игру", @"Close game") icon:@"checkmark.circle" action:@selector(quit)]]];
-              } else {
-                  [self setButtons:@[[self button:L(@"Выбрать архив .zip", @"Choose .zip") icon:@"doc.zipper" action:@selector(pickZip)],
-                                     [self button:L(@"Выбрать папку", @"Choose folder") icon:@"folder" action:@selector(pickFolder)],
-                                     [self button:L(@"Проверить", @"Check again") icon:@"arrow.clockwise" action:@selector(again)]]];
+              if (_finished) {
+                  _status.text = L(@"✅ Всё готово!\nЗакрой игру: смахни её вверх в переключателе приложений и открой снова.",
+                                   @"✅ All set!\nSwipe the game away in the app switcher and open it again.");
+                  [self setButtons:@[]];
+                  return;
               }
+              _status.text = _failed ?: L(@"Жду ZIP или папку с игрой…", @"Waiting for the ZIP or folder…");
+              NSMutableArray *b = [NSMutableArray arrayWithObject:
+                  [self button:L(@"Проверить снова", @"Check again") icon:@"arrow.clockwise" action:@selector(again)]];
+              [b addObject:[self button:L(@"Тема на 4PDA", @"4PDA topic") icon:@"bubble.left.and.bubble.right" action:@selector(store)]];
+              if (KXReady() && KXPending())
+                  [b addObject:[self button:L(@"Не обновлять", @"Skip update") icon:@"forward" action:@selector(skip)]];
+              [self setButtons:b];
           }
-          - (void)quit { exit(0); }
-          - (void)again { [_tried removeAllObjects]; [self refresh]; [self scan]; }
+          - (void)store {
+              [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://4pda.to/forum/index.php?showtopic=1130665"]
+                  options:@{} completionHandler:nil];
+          }
+          - (void)again { _failed = nil; [self refresh]; [self scan]; }
+          // installed or refused sources get a new name, so they are not picked up again
+          - (void)retire:(NSString *)path {
+              NSString *to = [path stringByAppendingString:@".installed"];
+              [NSFileManager.defaultManager removeItemAtPath:to error:nil];
+              [NSFileManager.defaultManager moveItemAtPath:path toPath:to error:nil];
+          }
+          - (void)skip {
+              NSString *p = KXPending();
+              if (p) [self retire:p];
+              _finished = YES; [self refresh];
+          }
           - (void)cancel { _cancel = YES; }
-          - (void)pick:(UTType *)type {
-              UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[type]
-                  asCopy:![type conformsToType:UTTypeFolder]]; // re-signed apps often cannot open files in place
-              p.delegate = self; // picking grants access to exactly this item, no extra permission exists
-              [self presentViewController:p animated:YES completion:nil];
+          - (void)scan {
+              if (_busy || _finished || _failed || !self.isViewLoaded) return;
+              NSString *p = KXPending();
+              if (p) [self install:p];
           }
-          - (void)pickZip { [self pick:UTTypeItem]; } // nothing greyed out; the reader checks it
-          - (void)pickFolder { [self pick:UTTypeFolder]; }
-
-          - (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-              if (urls.firstObject) [self install:urls.firstObject];
-          }
-          - (void)install:(NSURL *)url {
-              if (_busy) return;
+          - (void)install:(NSString *)path {
               _busy = YES; _cancel = NO; _done = _total = 0;
-              BOOL scoped = [url startAccessingSecurityScopedResource];
+              BOOL isDir = NO;
+              [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDir];
               _bar.hidden = NO; _bar.progress = 0;
-              _status.text = L(@"Открываю… (из iCloud сначала скачается)", @"Opening… (iCloud files download first)");
+              _status.text = L(@"Читаю файлы…", @"Reading files…");
               [self setButtons:@[[self button:L(@"Отмена", @"Cancel") icon:@"xmark" action:@selector(cancel)]]];
               UIApplication.sharedApplication.idleTimerDisabled = YES;
               dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                  __block NSString *error = nil;
-                  NSError *ce = nil;
-                  [[NSFileCoordinator new] coordinateReadingItemAtURL:url options:0 error:&ce byAccessor:^(NSURL *real) {
-                      NSNumber *dir = nil;
-                      [real getResourceValue:&dir forKey:NSURLIsDirectoryKey error:nil];
-                      error = dir.boolValue ? [self copyFolder:real] : [self unzip:real];
-                  }];
-                  if (ce) error = ce.localizedDescription;
+                  NSString *error = isDir ? [self moveFolder:path] : [self unzip:path];
                   dispatch_async(dispatch_get_main_queue(), ^{
-                      if (scoped) [url stopAccessingSecurityScopedResource];
                       UIApplication.sharedApplication.idleTimerDisabled = NO;
                       self->_busy = NO; self->_bar.hidden = YES;
+                      if (!error) {
+                          [self retire:path]; // never delete what the person put there
+                          self->_finished = KXReady();
+                          if (!self->_finished) self->_failed = L(@"Распаковано, но чего-то не хватает: смотри ❌. Добавь недостающее.",
+                                                                 @"Done, but something is missing: see ❌. Add the rest.");
+                      } else self->_failed = error;
                       [self refresh];
-                      // drop the system's own copies once the game is complete
-                      if (KXReady() && ([url.path containsString:@"/Inbox/"] || [url.path containsString:@"/tmp/"]))
-                          [NSFileManager.defaultManager removeItemAtURL:url error:nil];
-                      if (error) self->_status.text = error;
-                      else if (!KXReady()) self->_status.text = L(@"Распаковано, но чего-то не хватает: смотри ❌.", @"Done, but something is missing: see ❌.");
                   });
               });
           }
-          // returns non-zero to stop
           - (int)progress:(uint64_t)bytes {
               _done += bytes;
               CFTimeInterval now = CACurrentMediaTime();
@@ -324,25 +350,42 @@ jobs:
               if (on) [NSFileManager.defaultManager createFileAtPath:m contents:nil attributes:nil];
               else [NSFileManager.defaultManager removeItemAtPath:m error:nil];
           }
-          // a file already installed with the right size is kept, so a stopped install resumes
-          - (BOOL)have:(NSString *)dest size:(uint64_t)size {
+          // same size AND same checksum: an updated file with an equal size is still replaced
+          - (BOOL)same:(NSString *)dest size:(uint64_t)size crc:(uint32_t)want {
               NSDictionary *a = [NSFileManager.defaultManager attributesOfItemAtPath:dest error:nil];
-              return a && a.fileSize == size;
+              if (!a || a.fileSize != size) return NO;
+              FILE *f = fopen(dest.fileSystemRepresentation, "rb");
+              if (!f) return NO;
+              NSMutableData *buf = [NSMutableData dataWithLength:1 << 20];
+              uLong crc = crc32(0, NULL, 0);
+              size_t n;
+              while ((n = fread(buf.mutableBytes, 1, buf.length, f)) > 0) crc = crc32(crc, buf.bytes, (uInt)n);
+              fclose(f);
+              return (uint32_t)crc == want;
           }
-          - (NSString *)unzip:(NSURL *)url {
-              FILE *f = fopen(url.fileSystemRepresentation, "rb");
+          - (NSString *)unzip:(NSString *)path {
+              FILE *f = fopen(path.fileSystemRepresentation, "rb");
               if (!f) return L(@"Не открывается файл.", @"Cannot open the file.");
               size_t n = 0;
               KXEntry *e = kxz_list(f, &n);
-              if (!e) { fclose(f); return L(@"Это не ZIP или архив повреждён.", @"Not a ZIP, or it is damaged."); }
+              if (!e) { fclose(f); return L(@"ZIP не читается. Дождись конца копирования и нажми «Проверить снова».",
+                                            @"Cannot read the ZIP. Wait for copying to finish, then check again."); }
               NSMutableArray *names = [NSMutableArray new];
               for (size_t i = 0; i < n; i++)
                   [names addObject:[NSString stringWithUTF8String:e[i].name] ?:
                       [NSString stringWithCString:e[i].name encoding:NSISOLatin1StringEncoding] ?: @""];
               NSString *prefix = KXPrefix(names), *error = nil;
-              if (!prefix) error = L(@"В архиве нет main/iw_00.iwd.", @"No main/iw_00.iwd in the archive.");
-              for (size_t i = 0; !error && i < n; i++) if (KXTarget(names[i], prefix)) _total += e[i].usize;
-              if (!error) error = [self spaceFor:_total];
+              if (!prefix) error = L(@"В архиве нет папок main или zone.", @"No main or zone folder in the archive.");
+              uint64_t need = 0;
+              for (size_t i = 0; !error && i < n; i++) {
+                  NSString *rel = KXTarget(names[i], prefix);
+                  if (!rel) continue;
+                  _total += e[i].usize;
+                  uint64_t old = [NSFileManager.defaultManager attributesOfItemAtPath:
+                      [KXDocs() stringByAppendingPathComponent:rel] error:nil].fileSize;
+                  if (e[i].usize > old) need += e[i].usize - old;
+              }
+              if (!error) error = [self spaceFor:need];
               if (!error) [self mark:YES];
               for (size_t i = 0; !error && i < n; i++) {
                   @autoreleasepool {
@@ -351,12 +394,12 @@ jobs:
                       NSString *dest = [KXDocs() stringByAppendingPathComponent:rel];
                       [NSFileManager.defaultManager createDirectoryAtPath:dest.stringByDeletingLastPathComponent
                           withIntermediateDirectories:YES attributes:nil error:nil];
-                      if ([self have:dest size:e[i].usize]) { [self progress:e[i].usize]; continue; }
+                      if ([self same:dest size:e[i].usize crc:e[i].crc]) { [self progress:e[i].usize]; continue; }
                       int r = kxz_extract(f, &e[i], dest.fileSystemRepresentation, KXTickC, (__bridge void *)self);
                       if (r == 1) error = [NSString stringWithFormat:L(@"Архив повреждён: %@", @"Damaged archive: %@"), rel];
                       if (r == 2) error = L(@"Не записать файл. Проверь свободное место.", @"Cannot write. Check free space.");
-                      if (r == 3) error = L(@"Архив с паролем или редким сжатием. Запакуй обычным ZIP.", @"Password or unusual compression. Use a plain ZIP.");
-                      if (r == 4) error = L(@"Отменено. Выбери тот же архив, чтобы продолжить.", @"Cancelled. Pick the same file to resume.");
+                      if (r == 3) error = L(@"Архив с паролем или редким сжатием. Нужен обычный ZIP.", @"Password or unusual compression. Use a plain ZIP.");
+                      if (r == 4) error = L(@"Отменено. Нажми «Проверить снова», чтобы продолжить.", @"Cancelled. Check again to resume.");
                   }
               }
               if (!error) [self mark:NO];
@@ -364,35 +407,30 @@ jobs:
               free(e); fclose(f);
               return error;
           }
-          - (NSString *)copyFolder:(NSURL *)root {
+          // files are moved, not copied: instant and needs no extra space
+          - (NSString *)moveFolder:(NSString *)root {
               NSFileManager *fm = NSFileManager.defaultManager;
-              NSMutableArray *names = [NSMutableArray new];
-              NSDirectoryEnumerator *en = [fm enumeratorAtPath:root.path];
-              for (NSString *p in en) if ([en.fileAttributes.fileType isEqualToString:NSFileTypeRegular]) [names addObject:p];
+              NSArray *names = KXFilesIn(root);
               NSString *prefix = KXPrefix(names);
-              if (!prefix) return L(@"В папке нет main/iw_00.iwd.", @"No main/iw_00.iwd in the folder.");
+              if (!prefix) return L(@"В папке нет main или zone.", @"No main or zone in the folder.");
               NSMutableArray *todo = [NSMutableArray new];
               for (NSString *p in names) {
                   NSString *rel = KXTarget(p, prefix);
                   if (!rel) continue;
-                  NSString *src = [root.path stringByAppendingPathComponent:p];
+                  NSString *src = [root stringByAppendingPathComponent:p];
                   uint64_t size = [fm attributesOfItemAtPath:src error:nil].fileSize;
                   _total += size; [todo addObject:@[src, rel, @(size)]];
               }
-              NSString *space = [self spaceFor:_total];
-              if (space) return space;
+              if (!todo.count) return L(@"В папке нет файлов игры.", @"No game files in the folder.");
               [self mark:YES];
               for (NSArray *t in todo) {
                   if (_cancel) return L(@"Отменено.", @"Cancelled.");
                   NSString *dest = [KXDocs() stringByAppendingPathComponent:t[1]];
-                  uint64_t size = [t[2] unsignedLongLongValue];
-                  if (![self have:dest size:size]) {
-                      NSError *err = nil;
-                      [fm createDirectoryAtPath:dest.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-                      [fm removeItemAtPath:dest error:nil];
-                      if (![fm copyItemAtPath:t[0] toPath:dest error:&err]) return err.localizedDescription;
-                  }
-                  [self progress:size];
+                  NSError *err = nil;
+                  [fm createDirectoryAtPath:dest.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+                  [fm removeItemAtPath:dest error:nil];
+                  if (![fm moveItemAtPath:t[0] toPath:dest error:&err]) return err.localizedDescription;
+                  [self progress:[t[2] unsignedLongLongValue]];
               }
               [self mark:NO];
               return nil;
@@ -408,13 +446,6 @@ jobs:
               self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
               self.window.rootViewController = [KXInstaller new];
               [self.window makeKeyAndVisible];
-              [self scene:scene openURLContexts:o.URLContexts];
-          }
-          - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)set {
-              NSURL *url = set.anyObject.URL;
-              if (!url) return;
-              KXInstaller *v = (KXInstaller *)self.window.rootViewController;
-              dispatch_async(dispatch_get_main_queue(), ^{ [v loadViewIfNeeded]; [v install:url]; });
           }
           @end
           @interface KXApp : UIResponder <UIApplicationDelegate>
@@ -430,7 +461,7 @@ jobs:
 
           // The launcher opens the engine with dlopen. Without game files, show the installer instead.
           static void *KXOpen(const char *path, int mode) {
-              if (path && strstr(path, "libkisakcod_") && NSThread.isMainThread && !KXReady()) {
+              if (path && strstr(path, "libkisakcod_") && NSThread.isMainThread && (!KXReady() || KXPending())) {
                   @autoreleasepool { UIApplicationMain(*_NSGetArgc(), *_NSGetArgv(), nil, NSStringFromClass(KXApp.class)); }
               }
               return dlopen(path, mode);
@@ -442,7 +473,7 @@ jobs:
           xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0
           -dynamiclib -fobjc-arc -O2
           -install_name @executable_path/Frameworks/KXFiles.dylib
-          -framework UIKit -framework Foundation -framework UniformTypeIdentifiers
+          -framework UIKit -framework Foundation
           -framework QuartzCore -framework CoreGraphics -lz
           KXFiles.m -o KXFiles.dylib
       - uses: actions/upload-artifact@v4
